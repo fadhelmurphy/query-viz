@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Query Visualizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ══ Cyberpunk — restrained ══
+   Dark slate base, single cyan accent,
+   no rainbow gradients, no heavy glows
+═══════════════════════════════════════ */
+:root{
+  --bg:#0a0b0f;
+  --s1:#0f1117;
+  --s2:#14161f;
+  --s3:#1a1d28;
+  --b1:#1e2232;
+  --b2:#262d42;
+  --cy:#00c8e0;        /* muted cyan — not full neon */
+  --cy-dim:rgba(0,200,224,.12);
+  --cy-border:rgba(0,200,224,.25);
+  --tx:#cdd6f0;
+  --tx2:#5a6480;
+  --tx3:#2e3548;
+  --kw:#b57af0;--fn:#5ec9e0;--str:#7ec98b;--nm:#e0b44a;--op:#d4608a;
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-t:env(safe-area-inset-top,0px);
+  --r:8px;--rs:6px;--rx:4px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--bg);color:var(--tx);
+  font-family:'Inter',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+  font-size:14px;line-height:1.5;
+  min-height:100vh;overflow-x:hidden;-webkit-text-size-adjust:100%;
+}
+/* Grid — very subtle */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(var(--b1) 1px, transparent 1px),
+    linear-gradient(90deg, var(--b1) 1px, transparent 1px);
+  background-size:48px 48px;
+  opacity:.35;
+}
+/* Background radial glows */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 60% 50% at 10% 0%,   rgba(0,200,224,.07) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 45% at 90% 100%,  rgba(181,122,240,.06) 0%, transparent 55%),
+    radial-gradient(ellipse 40% 35% at 85% 5%,    rgba(126,201,139,.04) 0%, transparent 50%);
+}
+.wrap{position:relative;z-index:1;max-width:1400px;margin:0 auto;
+  padding:24px 24px calc(84px + var(--safe-b));}
+
+/* ── HEADER ── */
+header{
+  display:flex;align-items:center;gap:12px;
+  padding-bottom:20px;margin-bottom:24px;
+  border-bottom:1px solid var(--b1);
+}
+.logo{
+  width:34px;height:34px;flex-shrink:0;border-radius:var(--r);
+  background:var(--s3);border:1px solid var(--cy-border);
+  display:flex;align-items:center;justify-content:center;font-size:16px;
+}
+.hinfo{min-width:0;}
+h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
+  color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sub{font-size:11px;color:var(--tx2);font-family:'JetBrains Mono',monospace;
+  letter-spacing:.3px;display:none;margin-top:1px;}
+
+/* ── SAMPLES ── */
+.samples-wrap{margin-bottom:14px;}
+.samples-toggle{
+  display:none;width:100%;background:var(--s1);border:1px solid var(--b1);
+  color:var(--tx2);font-size:13px;padding:8px 12px;border-radius:var(--r);
+  cursor:pointer;text-align:left;transition:background .15s;
+}
+.samples-toggle:hover{background:var(--s2);}
+.samples{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.samples label{font-size:10px;color:var(--tx3);letter-spacing:.06em;text-transform:uppercase;}
+.sbtn{
+  background:var(--s1);border:1px solid var(--b1);color:var(--tx2);
+  font-size:11px;font-family:'JetBrains Mono',monospace;
+  padding:4px 10px;border-radius:var(--rs);
+  cursor:pointer;transition:all .15s;white-space:nowrap;touch-action:manipulation;
+}
+.sbtn:hover{border-color:var(--cy-border);color:var(--cy);background:var(--cy-dim);}
+.sbtn:active{transform:scale(.97);}
+.sbtn.hot{border-color:rgba(212,96,138,.3);color:#c77;background:rgba(212,96,138,.06);}
+.sbtn.hot:hover{border-color:rgba(212,96,138,.55);color:#e8889a;}
+
+/* ── EDITOR ── */
+.editor{
+  background:var(--s1);border:1px solid var(--b1);
+  border-radius:var(--r);overflow:hidden;margin-bottom:20px;
+}
+.editor:focus-within{border-color:var(--cy-border);}
+.ebar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 14px;background:var(--s2);border-bottom:1px solid var(--b1);gap:8px;
+}
+.ebar-left{display:flex;align-items:center;gap:10px;}
+.dots{display:flex;gap:5px;}
+.dots span{width:10px;height:10px;border-radius:50%;}
+.dots span:nth-child(1){background:#ff5f57;}
+.dots span:nth-child(2){background:#febc2e;}
+.dots span:nth-child(3){background:#28c840;}
+.etitle{font-size:11px;color:var(--tx2);font-family:'JetBrains Mono',monospace;}
+.runbtn{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--s3);border:1px solid var(--cy-border);
+  color:var(--cy);font-size:11px;font-weight:600;
+  font-family:'JetBrains Mono',monospace;
+  padding:6px 14px;border-radius:var(--rs);
+  cursor:pointer;transition:all .18s;touch-action:manipulation;white-space:nowrap;
+}
+.runbtn:hover{background:var(--cy-dim);border-color:rgba(0,200,224,.45);}
+.runbtn:active{transform:scale(.97);}
+.runbtn svg{opacity:.8;}
+
+/* ══ SYNTAX HIGHLIGHT — single source of truth ══ */
+/* 1. Reset font-style on all hl containers first */
+#hl-layer,#hl-layer span,.pcode span{font-style:normal;}
+/* 2. Colors — .pcode scoped for higher specificity than .pcode{color} */
+.pcode span.kw{color:#b57af0;font-weight:600;}
+.pcode span.fn{color:#5ec9e0;}
+.pcode span.st{color:#7ec98b;}
+.pcode span.nm{color:#e0b44a;}
+.pcode span.op{color:#d4608a;}
+.pcode span.cm{color:#3d4f6e;font-style:italic;}
+.pcode span.pt{color:#2e3a50;}
+.pcode span.id{color:#cdd6f0;}
+/* hl-layer scoped */
+#hl-layer span.kw{color:#b57af0;font-weight:600;}
+#hl-layer span.fn{color:#5ec9e0;}
+#hl-layer span.st{color:#7ec98b;}
+#hl-layer span.nm{color:#e0b44a;}
+#hl-layer span.op{color:#d4608a;}
+#hl-layer span.cm{color:#3d4f6e;font-style:italic;}
+#hl-layer span.pt{color:#2e3a50;}
+#hl-layer span.id{color:#cdd6f0;}
+
+/* ── Copy button ── */
+.cpybtn{
+  display:inline-flex;align-items:center;gap:5px;
+  background:var(--s2);border:1px solid var(--b1);
+  color:var(--tx2);font-size:11px;font-family:'JetBrains Mono',monospace;
+  padding:5px 10px;border-radius:var(--rs);
+  cursor:pointer;transition:all .15s;white-space:nowrap;
+}
+.cpybtn:hover{border-color:var(--cy-border);color:var(--cy);}
+.cpybtn:active{transform:scale(.97);background:var(--cy-dim);}
+.cpybtn svg{opacity:.7;flex-shrink:0;}
+/* ── Highlight-as-you-type editor ── */
+.egrid{display:grid;grid-template-columns:34px 1fr;}
+.lnum{
+  background:var(--s2);padding:12px 8px 12px 0;text-align:right;
+  font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--tx3);
+  user-select:none;border-right:1px solid var(--b1);min-height:140px;line-height:1.75;
+}
+/* editor-cell: stacked overlay approach */
+.editor-cell{position:relative;min-height:140px;}
+/* hl-layer sits behind, pointer-events:none */
+#hl-layer{
+  position:absolute;top:0;left:0;right:0;
+  padding:12px 14px;margin:0;
+  font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.75;
+  white-space:pre-wrap;word-wrap:break-word;
+  pointer-events:none;tab-size:2;
+  color:var(--tx2);
+  border:none;background:transparent;
+  /* Must match textarea exactly — no scrollbar */
+  overflow:hidden;
+}
+/* textarea sits on top, transparent text, visible caret */
+#sqlin{
+  position:relative;z-index:1;display:block;
+  background:transparent;border:none;outline:none;
+  color:transparent;
+  -webkit-text-fill-color:transparent;
+  caret-color:var(--cy);
+  font-family:'JetBrains Mono',monospace;font-size:13px;line-height:1.75;
+  padding:12px 14px;
+  width:100%;min-height:140px;
+  tab-size:2;resize:none;overflow:hidden;
+}
+#sqlin::selection{background:rgba(0,200,224,.25);color:transparent;}
+#sqlin::-moz-selection{background:rgba(0,200,224,.25);}
+#sqlin::placeholder{-webkit-text-fill-color:var(--tx3);color:var(--tx3);}
+
+/* ── FAB ── */
+#fab{
+  display:none;position:fixed;bottom:calc(20px + var(--safe-b));right:16px;
+  z-index:900;width:48px;height:48px;border-radius:50%;
+  background:var(--s3);border:1px solid var(--cy-border);color:var(--cy);
+  cursor:pointer;align-items:center;justify-content:center;
+  transition:all .18s;touch-action:manipulation;
+}
+#fab:hover{background:var(--cy-dim);}
+#fab:active{transform:scale(.9);}
+
+/* ── ERROR ── */
+.err{display:none;background:rgba(212,96,138,.07);border:1px solid rgba(212,96,138,.22);
+  border-radius:var(--rs);padding:10px 14px;font-size:13px;color:#c07;margin-bottom:16px;}
+.err.show{display:block;}
+
+/* ── OUTPUT ── */
+#out{display:none;}#out.show{display:block;}
+.qbadge{
+  display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--rs);
+  font-size:11px;font-weight:500;font-family:'JetBrains Mono',monospace;
+  letter-spacing:.3px;margin-bottom:18px;
+}
+.bSELECT{background:rgba(126,201,139,.08);border:1px solid rgba(126,201,139,.22);color:#7ec98b;}
+.bINSERT{background:rgba(0,200,224,.07);border:1px solid rgba(0,200,224,.2);color:var(--cy);}
+.bUPDATE{background:rgba(224,180,74,.07);border:1px solid rgba(224,180,74,.2);color:#e0b44a;}
+.bDELETE{background:rgba(212,96,138,.07);border:1px solid rgba(212,96,138,.2);color:#d4608a;}
+.bCREATE{background:rgba(181,122,240,.07);border:1px solid rgba(181,122,240,.2);color:#b57af0;}
+.bOTHER{background:var(--s2);border:1px solid var(--b1);color:var(--tx2);}
+
+/* ── SECTION TITLE ── */
+.stitle{
+  font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--tx2);margin-bottom:12px;display:flex;align-items:center;gap:10px;
+}
+.stitle::after{content:'';flex:1;height:1px;background:var(--b1);}
+.stitle .hint{font-size:9px;font-weight:400;color:var(--tx3);letter-spacing:0;text-transform:none;}
+
+/* ── GRAPH CONTROLS ── */
+.gcontrols{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+.gcbtn{
+  background:var(--s1);border:1px solid var(--b1);color:var(--tx2);
+  font-size:11px;font-family:'JetBrains Mono',monospace;
+  padding:5px 12px;border-radius:var(--rs);
+  cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:4px;
+  touch-action:manipulation;white-space:nowrap;
+}
+.gcbtn:hover{border-color:var(--b2);color:var(--tx);background:var(--s2);}
+.gcbtn:active{transform:scale(.97);}
+.ghint{font-size:10px;color:var(--tx3);margin-left:auto;font-family:'JetBrains Mono',monospace;}
+.gwrap{
+  position:relative;background:#0d0f1a;border:1px solid var(--b1);
+  border-radius:var(--r);overflow:hidden;cursor:grab;touch-action:none;
+}
+.gwrap:active{cursor:grabbing;}
+#gc{display:block;width:100%;}
+.pinch-hint{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:rgba(10,11,15,.9);border:1px solid var(--b2);color:var(--tx2);
+  font-size:12px;padding:8px 14px;border-radius:var(--rs);pointer-events:none;
+  font-family:'JetBrains Mono',monospace;opacity:0;transition:opacity .3s;
+  z-index:5;white-space:nowrap;
+}
+.pinch-hint.show{opacity:1;}
+.glegend{
+  display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 14px;
+  background:var(--s1);border:1px solid var(--b1);border-radius:var(--rs);
+}
+.gli{display:flex;align-items:center;gap:5px;font-size:10px;
+  font-family:'JetBrains Mono',monospace;color:var(--tx2);}
+.gld{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+
+
+/* ── CARDS ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:24px;}
+.card{
+  background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);
+  padding:14px 16px;animation:cin .35s ease both;transition:border-color .15s;
+}
+.card:hover{border-color:var(--b2);}
+@keyframes cin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.ci{font-size:16px;margin-bottom:6px;}
+.ct{font-size:10px;color:var(--tx3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
+.cv{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--tx2);line-height:1.6;}
+.tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;
+  padding:1px 6px;border-radius:3px;margin:2px;border:1px solid;}
+.tbl{background:rgba(0,200,224,.06);border-color:rgba(0,200,224,.18);color:var(--cy);}
+.tpu{background:rgba(181,122,240,.06);border-color:rgba(181,122,240,.18);color:#b57af0;}
+.tgr{background:rgba(126,201,139,.06);border-color:rgba(126,201,139,.18);color:#7ec98b;}
+.tye{background:rgba(224,180,74,.06);border-color:rgba(224,180,74,.18);color:#e0b44a;}
+.tre{background:rgba(212,96,138,.06);border-color:rgba(212,96,138,.18);color:#d4608a;}
+.tpk{background:rgba(212,96,138,.06);border-color:rgba(212,96,138,.18);color:#d4608a;}
+.ttl{background:rgba(94,201,224,.06);border-color:rgba(94,201,224,.18);color:#5ec9e0;}
+.cbar{height:3px;background:var(--s3);border-radius:2px;overflow:hidden;margin-top:8px;}
+.cbari{height:100%;border-radius:2px;transition:width .6s ease;}
+
+/* ── PANEL ── */
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;}
+#overlay.show{display:block;}
+#panel{
+  position:fixed;right:0;top:0;bottom:0;width:380px;
+  background:var(--s1);border-left:1px solid var(--b1);
+  z-index:1000;transform:translateX(100%);
+  transition:transform .24s ease;display:flex;flex-direction:column;
+}
+#panel.open{transform:translateX(0);}
+.phandle{display:none;width:32px;height:3px;background:var(--b2);border-radius:2px;margin:12px auto 5px;}
+.phead{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 16px;border-bottom:1px solid var(--b1);background:var(--s2);gap:8px;
+}
+.ptitle{font-size:13px;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}
+.pclose{
+  width:28px;height:28px;flex-shrink:0;border-radius:var(--rs);
+  background:transparent;border:1px solid var(--b1);color:var(--tx3);
+  cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;
+  transition:all .15s;touch-action:manipulation;
+}
+.pclose:hover{border-color:var(--b2);color:var(--tx2);}
+.pclose:active{transform:scale(.93);}
+.pbody{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch;}
+.psec{margin-bottom:16px;}
+.psect{
+  font-size:10px;font-weight:600;color:var(--tx3);letter-spacing:.08em;
+  text-transform:uppercase;margin-bottom:8px;
+  display:flex;align-items:center;gap:8px;
+}
+.psect::after{content:'';flex:1;height:1px;background:var(--b1);}
+.psect span{white-space:nowrap;}
+/* don't let ::after grow when there's a button after it */
+.psect .cpybtn{margin-left:auto;flex-shrink:0;}
+.psect .cpybtn ~ *{display:none;} /* hide ::after pseudo if button present */
+.pcode{
+  background:var(--s2);border:1px solid var(--b1);border-radius:var(--rs);
+  padding:12px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.75;
+  color:var(--tx2);white-space:pre-wrap;word-break:break-word;
+  max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.prow{display:flex;gap:10px;margin-bottom:8px;align-items:flex-start;}
+.pkey{font-size:11px;color:var(--tx3);min-width:80px;padding-top:1px;flex-shrink:0;}
+.pval{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--tx2);
+  word-break:break-word;white-space:pre-wrap;flex:1;line-height:1.6;}
+.phint{
+  margin-top:10px;padding:10px 12px;background:var(--cy-dim);
+  border:1px solid var(--cy-border);border-radius:var(--rs);
+  font-size:11px;color:var(--cy);font-family:'JetBrains Mono',monospace;line-height:1.6;
+}
+
+/* scrollbar — browser default */
+
+/* ── MOBILE ── */
+@media(max-width:640px){
+  .wrap{padding:16px 16px calc(84px + var(--safe-b));}
+  h1{font-size:17px;}
+  .sub{display:none !important;}
+  .samples-toggle{display:flex;align-items:center;justify-content:space-between;}
+  .samples{display:none;padding-top:10px;}
+  .samples.open{display:flex;}
+  #sqlin{font-size:13px;}
+  .ebar .runbtn{display:none;}
+  #fab{display:flex;}
+  .ghint{display:none;}
+  .stitle .hint{display:inline;}
+  .gcontrols{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-ms-overflow-style:none;}
+  .gcontrols::-webkit-scrollbar{display:none;}
+  .cards{grid-template-columns:repeat(2,1fr);gap:8px;}
+  #panel{right:0;left:0;bottom:0;top:auto;width:100%;border-left:none;
+    border-top:1px solid var(--b1);border-radius:10px 10px 0 0;
+    transform:translateY(100%);max-height:84vh;}
+  #panel.open{transform:translateY(0);}
+  .phandle{display:block;}
+  .pbody{padding-bottom:calc(16px + var(--safe-b));}
+  .pcode{max-height:180px;}
+  .stitle{font-size:10px;}
+}
+@media(min-width:641px) and (max-width:1024px){
+  .wrap{padding:20px 20px 80px;}
+  #panel{width:360px;}
+  .cards{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));}
+}
+@media(min-width:641px){.sub{display:block;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="logo">⚡</div>
+  <div class="hinfo">
+    <h1>Query Visualizer</h1>
+    <div class="sub">// interactive node graph</div>
+  </div>
+</header>
+
+<!-- Samples: collapsible on mobile -->
+<div class="samples-wrap">
+  <button class="samples-toggle" id="samples-toggle" onclick="toggleSamples()">
+    <span>📋 Contoh Query</span>
+    <span id="samples-arrow">▾</span>
+  </button>
+  <div class="samples" id="samples-list">
+    <label>Contoh:</label>
+    <button class="sbtn" onclick="ls('select')">SELECT JOIN</button>
+    <button class="sbtn" onclick="ls('insert')">INSERT</button>
+    <button class="sbtn" onclick="ls('update')">UPDATE</button>
+    <button class="sbtn" onclick="ls('delete')">DELETE</button>
+    <button class="sbtn" onclick="ls('create')">CREATE TABLE</button>
+    <button class="sbtn" onclick="ls('complex')">Complex</button>
+    <button class="sbtn" onclick="ls('cte')" style="border-color:rgba(192,132,252,.4);color:#c084fc">⚡ CTE</button>
+    <button class="sbtn" onclick="ls('subquery')" style="border-color:rgba(251,146,60,.4);color:#fdba74">🔮 Subquery</button>
+    <button class="sbtn" onclick="ls('union')" style="border-color:rgba(99,102,241,.4);color:#a5b4fc">🔀 UNION</button>
+    <button class="sbtn hot" onclick="ls('megacte')">🔥 Mega CTE</button>
+  </div>
+</div>
+
+<div class="editor">
+  <div class="ebar">
+    <div class="ebar-left">
+      <div class="dots"><span></span><span></span><span></span></div>
+      <span class="etitle">query.sql</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="cpybtn" id="cpybtn" onclick="cpySQL()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+        </svg>
+        copy
+      </button>
+      <button class="runbtn" onclick="visualize()">
+        <svg width="9" height="9" viewBox="0 0 12 12" fill="currentColor"><polygon points="2,1 10,6 2,11"/></svg>
+        RUN VISUALIZE
+      </button>
+    </div>
+  </div>
+  <div class="egrid">
+    <div class="lnum" id="lnum">1</div>
+    <div class="editor-cell" id="editor-cell">
+      <div id="hl-layer" aria-hidden="true"></div>
+      <textarea id="sqlin" spellcheck="false" placeholder="Tulis SQL query di sini..."
+        oninput="onSQLInput()"
+        autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+    </div>
+  </div>
+</div>
+
+<div class="err" id="err"></div>
+
+<div id="out">
+  <div id="qbadge"></div>
+
+  <div class="stitle">
+    🔵 Query Node Graph
+    <span class="hint">· tap node = detail · pinch = zoom</span>
+  </div>
+  <div class="gcontrols">
+    <button class="gcbtn" onclick="gFit()">⊡ Fit</button>
+    <button class="gcbtn" onclick="gExpandAll()">⊞ Expand All</button>
+    <button class="gcbtn" onclick="gCollapseAll()">⊟ Collapse</button>
+    <button class="gcbtn" onclick="gReset()">↺ Reset</button>
+    <span class="ghint">scroll=zoom · drag bg=pan · drag node=move</span>
+  </div>
+  <div class="gwrap" id="gwrap">
+    <canvas id="gc"></canvas>
+    <div class="pinch-hint" id="pinch-hint">👆 pinch to zoom</div>
+  </div>
+  <div class="glegend" id="gleg"></div>
+
+  <div class="stitle">📊 Query Info</div>
+  <div class="cards" id="cards"></div>
+</div>
+
+</div>
+
+<!-- Floating Action Button (mobile) -->
+<button id="fab" onclick="visualize()" title="Run Visualize">
+  <svg width="18" height="18" viewBox="0 0 12 12" fill="currentColor"><polygon points="2,1 10,6 2,11"/></svg>
+</button>
+
+<!-- Overlay for bottom sheet -->
+<div id="overlay" onclick="closePanel()"></div>
+
+<!-- Node Detail Panel -->
+<div id="panel">
+  <div class="phandle"></div>
+  <div class="phead">
+    <div class="ptitle" id="ptitle">Node Detail</div>
+    <button class="cpybtn" id="panel-cpybtn" onclick="copyPanelSQL()" title="Copy SQL Body" style="flex-shrink:0">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+      </svg>
+      copy SQL
+    </button>
+    <button class="pclose" onclick="closePanel()">✕</button>
+  </div>
+  <div class="pbody" id="pbody"></div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+// SAMPLES
+// ══════════════════════════════════════
+const S={
+select:`SELECT u.id, u.name, u.email, o.total
+FROM users u
+INNER JOIN orders o ON u.id = o.user_id
+WHERE u.status = 'active' AND o.total > 100
+ORDER BY o.total DESC
+LIMIT 20;`,
+
+insert:`INSERT INTO products (name, price, category_id, stock, created_at)
+VALUES ('Laptop Pro X', 12999000, 3, 50, NOW());`,
+
+update:`UPDATE employees
+SET salary = salary * 1.10, updated_at = NOW()
+WHERE department = 'Engineering' AND performance_score >= 4;`,
+
+delete:`DELETE FROM sessions
+WHERE user_id = 42 AND created_at < DATE_SUB(NOW(), INTERVAL 30 DAY);`,
+
+create:`CREATE TABLE orders (
+  id         INT PRIMARY KEY AUTO_INCREMENT,
+  user_id    INT NOT NULL,
+  total      DECIMAL(12,2) DEFAULT 0,
+  status     ENUM('pending','paid','shipped') DEFAULT 'pending',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);`,
+
+complex:`SELECT c.name AS category, COUNT(p.id) AS product_count,
+    AVG(p.price) AS avg_price, SUM(oi.quantity) AS total_sold
+FROM categories c
+LEFT JOIN products p ON c.id = p.category_id
+LEFT JOIN order_items oi ON p.id = oi.product_id
+WHERE p.status = 'active'
+GROUP BY c.id, c.name
+HAVING COUNT(p.id) > 5
+ORDER BY total_sold DESC
+LIMIT 10;`,
+
+cte:`-- Monthly revenue growth dengan CTE + Window Function
+WITH monthly_revenue AS (
+    SELECT
+        DATE_FORMAT(o.created_at, '%Y-%m') AS month,
+        SUM(oi.quantity * oi.unit_price)   AS revenue,
+        COUNT(DISTINCT o.user_id)          AS unique_buyers
+    FROM orders o
+    INNER JOIN order_items oi ON o.id = oi.order_id
+    WHERE o.status = 'paid'
+      AND o.created_at >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
+    GROUP BY DATE_FORMAT(o.created_at, '%Y-%m')
+),
+prev_month AS (
+    SELECT month, revenue, unique_buyers,
+        LAG(revenue, 1) OVER (ORDER BY month)       AS prev_revenue,
+        LAG(unique_buyers, 1) OVER (ORDER BY month) AS prev_buyers
+    FROM monthly_revenue
+)
+SELECT month, revenue, prev_revenue,
+    ROUND((revenue - prev_revenue) / prev_revenue * 100, 2) AS growth_pct,
+    unique_buyers,
+    ROUND(revenue / unique_buyers, 0) AS arpu
+FROM prev_month
+WHERE prev_revenue IS NOT NULL
+ORDER BY month DESC;`,
+
+subquery:`-- Nested subquery: customer loyalty tier
+SELECT u.id, u.name, u.email,
+    recent.last_order_date, recent.total_spent, loyalty.tier, addr.city
+FROM users u
+INNER JOIN (
+    SELECT user_id, MAX(created_at) AS last_order_date,
+        SUM(grand_total) AS total_spent, COUNT(*) AS order_count
+    FROM orders
+    WHERE status IN ('paid','shipped','delivered')
+    GROUP BY user_id
+) AS recent ON u.id = recent.user_id
+INNER JOIN (
+    SELECT user_id,
+        CASE
+            WHEN SUM(grand_total) >= 50000000 THEN 'Platinum'
+            WHEN SUM(grand_total) >= 10000000 THEN 'Gold'
+            WHEN SUM(grand_total) >= 2000000  THEN 'Silver'
+            ELSE 'Bronze'
+        END AS tier
+    FROM orders WHERE status != 'cancelled'
+    GROUP BY user_id
+) AS loyalty ON u.id = loyalty.user_id
+LEFT JOIN addresses addr ON u.id = addr.user_id AND addr.is_primary = 1
+WHERE u.status = 'active'
+  AND recent.total_spent > (
+        SELECT AVG(ts) FROM (
+            SELECT SUM(grand_total) AS ts FROM orders WHERE status='paid' GROUP BY user_id
+        ) t
+  )
+ORDER BY recent.total_spent DESC LIMIT 50;`,
+
+union:`SELECT 'Top Seller' AS badge, p.id, p.name, p.price,
+    cat.name AS category, SUM(oi.quantity) AS metric_value
+FROM products p
+INNER JOIN order_items oi ON p.id = oi.product_id
+INNER JOIN orders o ON oi.order_id = o.id
+INNER JOIN categories cat ON p.category_id = cat.id
+WHERE o.status = 'paid' AND o.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+GROUP BY p.id, p.name, p.price, cat.name
+HAVING SUM(oi.quantity) >= 100
+UNION ALL
+SELECT 'Low Stock' AS badge, p.id, p.name, p.price,
+    cat.name AS category, p.stock AS metric_value
+FROM products p
+INNER JOIN categories cat ON p.category_id = cat.id
+WHERE p.stock <= 10 AND p.status = 'active'
+ORDER BY badge, metric_value DESC;`,
+
+megacte:`-- ═══════════════════════════════════════════════
+-- 🔥 MEGA CTE: E-Commerce Full Funnel Analytics
+-- Recursive CTE + 7 CTEs + Window Fns + UNION ALL
+-- ═══════════════════════════════════════════════
+
+WITH RECURSIVE
+
+-- [1] date_spine: generate 90 hari rekursif
+date_spine AS (
+    SELECT CURDATE() - INTERVAL 89 DAY AS dt
+    UNION ALL
+    SELECT dt + INTERVAL 1 DAY FROM date_spine WHERE dt < CURDATE()
+),
+
+-- [2] daily_orders: pivot harian per status
+daily_orders AS (
+    SELECT
+        DATE(o.created_at) AS order_date,
+        COUNT(*) AS total_orders,
+        COUNT(CASE WHEN o.status='paid' THEN 1 END) AS paid_orders,
+        COUNT(CASE WHEN o.status='cancelled' THEN 1 END) AS cancelled_orders,
+        SUM(CASE WHEN o.status='paid' THEN o.grand_total ELSE 0 END) AS daily_revenue,
+        COUNT(DISTINCT o.user_id) AS unique_buyers,
+        AVG(CASE WHEN o.status='paid' THEN o.grand_total END) AS avg_order_value
+    FROM orders o
+    WHERE o.created_at >= CURDATE() - INTERVAL 89 DAY
+    GROUP BY DATE(o.created_at)
+),
+
+-- [3] filled_daily: gap fill via date_spine
+filled_daily AS (
+    SELECT
+        ds.dt AS order_date,
+        COALESCE(d.total_orders, 0) AS total_orders,
+        COALESCE(d.daily_revenue, 0) AS daily_revenue,
+        COALESCE(d.unique_buyers, 0) AS unique_buyers,
+        COALESCE(d.avg_order_value, 0) AS avg_order_value
+    FROM date_spine ds
+    LEFT JOIN daily_orders d ON ds.dt = d.order_date
+),
+
+-- [4] windowed_daily: MA7 + LAG + cumsum + rank
+windowed_daily AS (
+    SELECT
+        order_date, daily_revenue, unique_buyers, avg_order_value,
+        ROUND(AVG(daily_revenue) OVER (
+            ORDER BY order_date ROWS BETWEEN 6 PRECEDING AND CURRENT ROW
+        ), 0) AS rev_7d_ma,
+        LAG(daily_revenue, 1) OVER (ORDER BY order_date) AS prev_day_rev,
+        SUM(daily_revenue) OVER (
+            PARTITION BY DATE_FORMAT(order_date,'%Y-%m')
+            ORDER BY order_date ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ) AS cum_monthly_rev,
+        RANK() OVER (
+            PARTITION BY DATE_FORMAT(order_date,'%Y-%m')
+            ORDER BY daily_revenue DESC
+        ) AS rank_in_month
+    FROM filled_daily
+),
+
+-- [5] customer_segments: RFM per customer
+customer_segments AS (
+    SELECT
+        o.user_id, u.name, u.email,
+        COUNT(DISTINCT o.id) AS frequency,
+        MAX(o.created_at) AS last_order_date,
+        DATEDIFF(CURDATE(), MAX(o.created_at)) AS recency_days,
+        SUM(o.grand_total) AS monetary,
+        NTILE(5) OVER (ORDER BY DATEDIFF(CURDATE(), MAX(o.created_at))) AS r_score,
+        NTILE(5) OVER (ORDER BY COUNT(DISTINCT o.id)) AS f_score,
+        NTILE(5) OVER (ORDER BY SUM(o.grand_total)) AS m_score
+    FROM orders o
+    INNER JOIN users u ON o.user_id = u.id
+    WHERE o.status IN ('paid','shipped','delivered')
+    GROUP BY o.user_id, u.name, u.email
+),
+
+-- [6] rfm_tiers: scoring + segmentasi
+rfm_tiers AS (
+    SELECT user_id, name, email, frequency, recency_days, monetary,
+        (6 - r_score) + f_score + m_score AS rfm_total,
+        CASE
+            WHEN (6-r_score)>=4 AND f_score>=4 AND m_score>=4 THEN 'Champion'
+            WHEN (6-r_score)>=3 AND f_score>=3                 THEN 'Loyal'
+            WHEN (6-r_score)>=4 AND f_score<=2                 THEN 'New Customer'
+            WHEN (6-r_score)<=2 AND f_score>=3 AND m_score>=3  THEN 'At Risk'
+            WHEN (6-r_score)<=2 AND f_score<=2                 THEN 'Lost'
+            ELSE 'Potential'
+        END AS segment
+    FROM customer_segments
+),
+
+-- [7] product_performance: rank produk + MoM growth
+product_performance AS (
+    SELECT p.id AS product_id, p.name AS product_name, cat.name AS category,
+        SUM(oi.quantity) AS total_qty,
+        SUM(oi.quantity * oi.unit_price) AS total_revenue,
+        COUNT(DISTINCT oi.order_id) AS order_count,
+        SUM(CASE WHEN DATE_FORMAT(o.created_at,'%Y-%m')=DATE_FORMAT(CURDATE(),'%Y-%m')
+                 THEN oi.quantity*oi.unit_price ELSE 0 END) AS rev_this_month,
+        SUM(CASE WHEN DATE_FORMAT(o.created_at,'%Y-%m')=DATE_FORMAT(CURDATE()-INTERVAL 1 MONTH,'%Y-%m')
+                 THEN oi.quantity*oi.unit_price ELSE 0 END) AS rev_last_month,
+        DENSE_RANK() OVER (PARTITION BY cat.name ORDER BY SUM(oi.quantity) DESC) AS rank_in_cat
+    FROM products p
+    INNER JOIN categories  cat ON p.category_id = cat.id
+    INNER JOIN order_items oi  ON p.id = oi.product_id
+    INNER JOIN orders      o   ON oi.order_id = o.id
+    WHERE o.status = 'paid'
+      AND o.created_at >= CURDATE() - INTERVAL 60 DAY
+    GROUP BY p.id, p.name, cat.name
+)
+
+-- ═══ FINAL SELECT ═══
+SELECT 'revenue_trend' AS report_type,
+    CAST(order_date AS CHAR) AS dimension,
+    daily_revenue AS value_1, rev_7d_ma AS value_2,
+    ROUND((daily_revenue - prev_day_rev)/NULLIF(prev_day_rev,0)*100,2) AS pct_change,
+    cum_monthly_rev AS cumulative, rank_in_month AS rank_col, NULL AS label
+FROM windowed_daily WHERE order_date >= CURDATE() - INTERVAL 29 DAY
+
+UNION ALL
+
+SELECT 'customer_segments', segment,
+    COUNT(*), ROUND(AVG(monetary),0),
+    ROUND(AVG(recency_days),1), SUM(monetary),
+    ROUND(AVG(rfm_total),2), CONCAT(COUNT(*),' customers')
+FROM rfm_tiers GROUP BY segment
+
+UNION ALL
+
+SELECT 'top_products', product_name,
+    total_qty, total_revenue,
+    ROUND((rev_this_month-rev_last_month)/NULLIF(rev_last_month,0)*100,2),
+    rev_this_month, rank_in_cat, category
+FROM product_performance WHERE rank_in_cat <= 3
+
+ORDER BY report_type, dimension;`
+};
+
+// ── LIVE HIGHLIGHT EDITOR ──
+function updateEditor(){
+  const ta  = document.getElementById('sqlin');
+  const hl  = document.getElementById('hl-layer');
+  const cell= document.getElementById('editor-cell');
+  const sql = ta.value;
+
+  // Auto-grow: reset then measure
+  ta.style.height = 'auto';
+  const newH = Math.max(140, ta.scrollHeight);
+  ta.style.height = newH + 'px';
+  hl.style.minHeight = newH + 'px';
+  cell.style.minHeight = newH + 'px';
+
+  // Line numbers
+  const lines = sql.split('\n').length;
+  const lnum = document.getElementById('lnum');
+  lnum.textContent = Array.from({length:lines},(_,i)=>i+1).join('\n');
+  lnum.style.minHeight = newH + 'px';
+
+  // Highlight — append trailing space to preserve last empty line height
+  hl.innerHTML = hlSQL(sql) + ' ';
+}
+
+function onSQLInput(){ updateEditor(); }
+function ulnum(){ updateEditor(); }
+
+function ls(k){
+  document.getElementById('sqlin').value=S[k];
+  updateEditor();
+  visualize();
+}
+
+// ══════════════════════════════════════
+// HIGHLIGHTER
+// ══════════════════════════════════════
+const KW=new Set('SELECT FROM WHERE AND OR NOT IN BETWEEN LIKE IS NULL JOIN INNER LEFT RIGHT FULL OUTER CROSS ON AS DISTINCT ORDER BY GROUP HAVING LIMIT OFFSET INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE DROP ALTER ADD COLUMN INDEX PRIMARY KEY FOREIGN REFERENCES DEFAULT AUTO_INCREMENT UNIQUE CONSTRAINT IF EXISTS CASCADE RESTRICT VIEW PROCEDURE FUNCTION TRIGGER RETURNS RETURN BEGIN END DECLARE ENUM INT VARCHAR TEXT DECIMAL FLOAT DOUBLE DATE DATETIME TIMESTAMP BOOLEAN TINYINT BIGINT CHAR ASC DESC UNION ALL EXCEPT INTERSECT CASE WHEN THEN ELSE WITH OVER PARTITION ROWS RANGE UNBOUNDED PRECEDING FOLLOWING CURRENT ROW INTERVAL RECURSIVE NULLIF COALESCE DISTINCT CURDATE DATEDIFF'.split(' '));
+const FN=new Set('COUNT SUM AVG MAX MIN NOW DATE_SUB DATE_ADD COALESCE NULLIF IFNULL IF CONCAT SUBSTRING TRIM UPPER LOWER LENGTH ROUND FLOOR CEIL ABS MOD YEAR MONTH DAY HOUR MINUTE SECOND CURRENT_TIMESTAMP DATE_FORMAT STR_TO_DATE CAST CONVERT GROUP_CONCAT JSON_EXTRACT REPLACE LPAD RPAD RANK DENSE_RANK ROW_NUMBER NTILE LEAD LAG FIRST_VALUE LAST_VALUE NTH_VALUE CUME_DIST PERCENT_RANK STDDEV VARIANCE DATEDIFF CURDATE DATE NULLIF IFNULL'.split(' '));
+
+function hlSQL(sql){
+  let o='',i=0;
+  const e=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  while(i<sql.length){
+    if(sql[i]==='-'&&sql[i+1]==='-'){let j=i;while(j<sql.length&&sql[j]!=='\n')j++;o+=`<span class="cm">${e(sql.slice(i,j))}</span>`;i=j;continue;}
+    if(sql[i]==='/'&&sql[i+1]==='*'){let j=i+2;while(j<sql.length-1&&!(sql[j]==='*'&&sql[j+1]==='/'))j++;j+=2;o+=`<span class="cm">${e(sql.slice(i,j))}</span>`;i=j;continue;}
+    if(sql[i]==="'"){let j=i+1;while(j<sql.length&&(sql[j]!=="'"||sql[j-1]==='\\'))j++;j++;o+=`<span class="st">${e(sql.slice(i,j))}</span>`;i=j;continue;}
+    if(/[0-9]/.test(sql[i])&&(i===0||/[\s,(+\-*\/=<>!]/.test(sql[i-1]))){let j=i;while(j<sql.length&&/[0-9.]/.test(sql[j]))j++;o+=`<span class="nm">${e(sql.slice(i,j))}</span>`;i=j;continue;}
+    if(/[a-zA-Z_]/.test(sql[i])){let j=i;while(j<sql.length&&/[a-zA-Z0-9_]/.test(sql[j]))j++;const w=sql.slice(i,j),u=w.toUpperCase();
+      if(KW.has(u))o+=`<span class="kw">${e(w)}</span>`;else if(FN.has(u))o+=`<span class="fn">${e(w)}</span>`;else o+=`<span class="id">${e(w)}</span>`;i=j;continue;}
+    if(/[=<>!*+\-\/]/.test(sql[i])){o+=`<span class="op">${e(sql[i])}</span>`;i++;continue;}
+    if(/[(),;.]/.test(sql[i])){o+=`<span class="pt">${e(sql[i])}</span>`;i++;continue;}
+    o+=e(sql[i]);i++;
+  }
+  return o;
+}
+
+// ══════════════════════════════════════
+// PARSER
+// ══════════════════════════════════════
+function exBody(sql,start){
+  let d=1,p=start,b='';
+  while(p<sql.length&&d>0){
+    if(sql[p]==='(')d++;else if(sql[p]===')'){d--;if(d===0)break;}
+    b+=sql[p];p++;
+  }
+  return{body:b.trim(),end:p};
+}
+
+function pJoins(sql){
+  const j=[];
+  const rx=/\b((?:INNER|LEFT|RIGHT|FULL\s+OUTER|CROSS)?\s*JOIN)\s+(\w+)(?:\s+(\w+))?\s+ON\s+([\s\S]+?)(?=\s+(?:INNER|LEFT|RIGHT|FULL|CROSS|WHERE|GROUP|ORDER|LIMIT|;)|$)/gi;
+  let m;while((m=rx.exec(sql))!==null)j.push({type:m[1].trim().toUpperCase(),table:m[2],alias:m[3]||'',cond:m[4].trim().slice(0,120)});
+  return j;
+}
+
+function pClauses(sql){
+  const c={},clean=sql.replace(/\s+/g,' ').trim();
+  const pts=[
+    {k:'SELECT',r:/\bSELECT\s+(?:DISTINCT\s+)?([\s\S]+?)\s+FROM\b/i},
+    {k:'FROM',r:/\bFROM\s+([\w`,.]+?)(?:\s+(?:INNER|LEFT|RIGHT|FULL|CROSS|JOIN|WHERE|GROUP|HAVING|ORDER|LIMIT|UNION|;|$))/i},
+    {k:'WHERE',r:/\bWHERE\s+([\s\S]+?)(?:\s+(?:GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|UNION|;|$))/i},
+    {k:'GROUP BY',r:/\bGROUP\s+BY\s+([\s\S]+?)(?:\s+(?:HAVING|ORDER\s+BY|LIMIT|UNION|;|$))/i},
+    {k:'HAVING',r:/\bHAVING\s+([\s\S]+?)(?:\s+(?:ORDER\s+BY|LIMIT|UNION|;|$))/i},
+    {k:'ORDER BY',r:/\bORDER\s+BY\s+([\s\S]+?)(?:\s+(?:LIMIT|UNION|;|$))/i},
+    {k:'LIMIT',r:/\bLIMIT\s+(\d+(?:\s*,\s*\d+)?)/i},
+    {k:'SET',r:/\bSET\s+([\s\S]+?)(?:\s+WHERE|;|$)/i},
+    {k:'VALUES',r:/\bVALUES\s+(\([\s\S]+?\))/i},
+  ];
+  pts.forEach(p=>{const m=p.r.exec(clean);if(m)c[p.k]=(m[1]||'').trim();});
+  return c;
+}
+
+function pSQL(sql){
+  const clean=sql.replace(/\s+/g,' ').trim();
+  const r={type:'OTHER',clauses:{},tables:[],columns:[],joins:[],functions:[],
+    cteNames:[],cteBodies:[],subqueries:[],windowFunctions:[],setOps:[],
+    isRecursive:false,hasCaseWhen:false,hasComments:false,hasPartitionBy:false,
+    subqueryCount:0,complexity:0};
+
+  const fw=clean.replace(/^--[^\n]*\n/gm,'').trim().toUpperCase().split(/\s+/)[0];
+  if(['SELECT','INSERT','UPDATE','DELETE','CREATE','DROP','ALTER','TRUNCATE'].includes(fw))r.type=fw;
+
+  // CTEs
+  if(/^\s*(--[^\n]*\n\s*)*WITH\b/i.test(sql)){
+    r.isRecursive=/\bWITH\s+RECURSIVE\b/i.test(sql);
+    const SKIP=new Set('WITH RECURSIVE SELECT FROM WHERE AND OR NOT IN ON AS CASE WHEN THEN ELSE END JOIN INNER LEFT RIGHT HAVING GROUP ORDER LIMIT'.split(' '));
+    const rx=/\b(\w+)\s+AS\s*\(/gi;let m;
+    while((m=rx.exec(sql))!==null){
+      if(SKIP.has(m[1].toUpperCase()))continue;
+      const{body}=exBody(sql,m.index+m[0].length);
+      r.cteNames.push(m[1]);r.cteBodies.push(body);
+    }
+    if(/\bSELECT\b/i.test(sql))r.type='SELECT';
+  }
+
+  // Subqueries (inline, not CTE)
+  const sqRx=/\(\s*SELECT\b/gi;let sqM;
+  const cteBodiesFlat=r.cteBodies.join('|');
+  while((sqM=sqRx.exec(sql))!==null){
+    const{body,end}=exBody(sql,sqM.index+1);
+    if(r.cteBodies.some(b=>b.includes(body.slice(0,40))))continue;
+    const after=sql.slice(end+1).match(/^\s+(?:AS\s+)?(\w+)/i);
+    const alias=after?after[1]:`subq_${r.subqueries.length+1}`;
+    r.subqueries.push({alias,body});
+  }
+  r.subqueryCount=r.subqueries.length;
+
+  r.clauses=pClauses(sql);
+  r.joins=pJoins(sql);
+
+  // Tables
+  const fm=/\bFROM\s+([\w`]+)/i.exec(clean);
+  if(fm)r.tables.push(fm[1].replace(/`/g,''));
+  r.joins.forEach(j=>{if(!r.tables.includes(j.table))r.tables.push(j.table);});
+  [/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w`]+)/i,
+   /\bINSERT\s+INTO\s+([\w`]+)/i,
+   /\bUPDATE\s+([\w`]+)/i,
+   /\bDELETE\s+FROM\s+([\w`]+)/i
+  ].forEach(rx=>{const m=rx.exec(clean);if(m&&!r.tables.includes(m[1]))r.tables.push(m[1].replace(/`/g,''));});
+  r.tables=[...new Set(r.tables)];
+
+  if(r.clauses['SELECT'])r.columns=r.clauses['SELECT'].split(',').map(c=>c.trim().replace(/^DISTINCT\s+/i,'')).filter(Boolean);
+
+  FN.forEach(fn=>{if(new RegExp(`\\b${fn}\\s*\\(`,'i').test(clean))r.functions.push(fn);});
+
+  const wfRx=/\b(RANK|DENSE_RANK|ROW_NUMBER|NTILE|LEAD|LAG|FIRST_VALUE|LAST_VALUE|SUM|AVG|COUNT|MAX|MIN)\s*\([^)]*\)\s*OVER\b/gi;
+  let wm;while((wm=wfRx.exec(clean))!==null)r.windowFunctions.push(wm[1].toUpperCase());
+  r.windowFunctions=[...new Set(r.windowFunctions)];
+
+  if(/\bUNION\s+ALL\b/i.test(clean))r.setOps.push('UNION ALL');
+  else if(/\bUNION\b/i.test(clean))r.setOps.push('UNION');
+  if(/\bINTERSECT\b/i.test(clean))r.setOps.push('INTERSECT');
+  if(/\bEXCEPT\b/i.test(clean))r.setOps.push('EXCEPT');
+
+  r.hasCaseWhen=/\bCASE\b[\s\S]+?\bWHEN\b/i.test(clean);
+  r.hasComments=/--/.test(sql)||/\/\*/.test(sql);
+  r.hasPartitionBy=/\bPARTITION\s+BY\b/i.test(clean);
+
+  let sc=r.joins.length*2+(r.clauses['WHERE']?1:0)+(r.clauses['GROUP BY']?2:0)+
+    (r.clauses['HAVING']?2:0)+(r.clauses['ORDER BY']?1:0)+r.functions.length+
+    r.setOps.length*3+r.subqueryCount*3+r.cteNames.length*2+
+    r.windowFunctions.length*2+(r.hasCaseWhen?2:0)+(r.isRecursive?4:0);
+  r.complexity=Math.min(sc,20);
+  return r;
+}
+
+// ══════════════════════════════════════
+// NODE GRAPH — gradient + glow + animation
+// ══════════════════════════════════════
+// ══════════════════════════════════════
+// NODE GRAPH — cyberpunk + animated edges
+// ══════════════════════════════════════
+const NC={
+  main:  {f:'#020d1a',s:'#00e5ff',s2:'#0080ff',t:'#a0f0ff',g:'rgba(0,229,255,.55)'},
+  cte:   {f:'#0d0520',s:'#a855f7',s2:'#7c3aed',t:'#ddb8ff',g:'rgba(168,85,247,.5)'},
+  cteR:  {f:'#180510',s:'#f43f5e',s2:'#be123c',t:'#ffb3c1',g:'rgba(244,63,94,.5)'},
+  table: {f:'#021520',s:'#06b6d4',s2:'#0284c7',t:'#7df5ff',g:'rgba(6,182,212,.5)'},
+  join:  {f:'#180815',s:'#ec4899',s2:'#be185d',t:'#fbb6e4',g:'rgba(236,72,153,.5)'},
+  where: {f:'#181000',s:'#f59e0b',s2:'#b45309',t:'#fde68a',g:'rgba(245,158,11,.5)'},
+  group: {f:'#021510',s:'#10b981',s2:'#047857',t:'#6ee7b7',g:'rgba(16,185,129,.5)'},
+  having:{f:'#180c00',s:'#f97316',s2:'#c2410c',t:'#fed7aa',g:'rgba(249,115,22,.5)'},
+  order: {f:'#08081e',s:'#818cf8',s2:'#4f46e5',t:'#c7d2fe',g:'rgba(129,140,248,.5)'},
+  limit: {f:'#180505',s:'#f87171',s2:'#dc2626',t:'#fecaca',g:'rgba(248,113,113,.5)'},
+  window:{f:'#021816',s:'#2dd4bf',s2:'#0d9488',t:'#99f6e4',g:'rgba(45,212,191,.5)'},
+  union: {f:'#080818',s:'#818cf8',s2:'#6366f1',t:'#c7d2fe',g:'rgba(99,102,241,.5)'},
+  result:{f:'#021508',s:'#34d399',s2:'#059669',t:'#a7f3d0',g:'rgba(52,211,153,.6)'},
+  subq:  {f:'#180e00',s:'#fbbf24',s2:'#d97706',t:'#fef08a',g:'rgba(251,191,36,.5)'},
+};
+
+let G={nodes:[],edges:[],cam:{x:40,y:30,z:0.85},hover:null,sel:null,drag:null,dragOff:null,pan:false,panStart:null,camStart:null};
+let cv,cx2;
+let _raf=null,_tick=0; // animation ticker for edge flow
+
+function mkNode(id,label,type,opts={}){
+  return{id,label,type,x:opts.x||0,y:opts.y||0,w:opts.w||160,h:opts.h||46,
+    expanded:false,expandable:opts.expandable||false,expandH:opts.expandH||220,
+    body:opts.body||'',detail:opts.detail||{},shape:opts.shape||'rr',visible:true};
+}
+function mkEdge(f,t,label='',color='rgba(80,110,160,.5)',colorB,dashed=false){
+  return{f,t,label,color,colorB:colorB||color,dashed};
+}
+
+function buildGraph(p,sql){
+  const nodes=[],edges=[];
+  let seq=0;const nid=()=>`n${seq++}`;
+  const SKIP=new Set('WITH RECURSIVE SELECT FROM WHERE AND OR NOT IN ON AS CASE WHEN THEN ELSE END JOIN INNER LEFT RIGHT HAVING GROUP ORDER LIMIT'.split(' '));
+
+  const mainId=nid();
+  const typeIco={SELECT:'⬡',INSERT:'➕',UPDATE:'✏️',DELETE:'🗑️',CREATE:'🏗️',DROP:'💥',ALTER:'🔧',OTHER:'⚙️'};
+  const mainTC={SELECT:'main',INSERT:'table',UPDATE:'where',DELETE:'limit',CREATE:'group',DROP:'limit',ALTER:'having',OTHER:'union'};
+  nodes.push(mkNode(mainId,`${typeIco[p.type]||'⚙️'} ${p.type}`,mainTC[p.type]||'main',{
+    w:155,h:56,shape:'hex',
+    detail:{'Query Type':p.type,'Tables':p.tables.join(', ')||'—','Complexity':`${p.complexity}/20`,'CTEs':p.cteNames.length||0,'Joins':p.joins.length||0,'Subqueries':p.subqueryCount||0}
+  }));
+
+  const cteMap={};
+  p.cteNames.forEach((name,i)=>{
+    const cid=nid();cteMap[name]=cid;
+    const isRec=p.isRecursive&&i===0;
+    const body=p.cteBodies[i]||'';
+    const cjoin=pJoins(body);const ccl=pClauses(body);
+    const cwf=[...new Set([...(body.matchAll(/\b(RANK|DENSE_RANK|ROW_NUMBER|NTILE|LEAD|LAG|AVG|SUM|COUNT|MAX|MIN)\s*\([^)]*\)\s*OVER\b/gi))].map(m=>m[1].toUpperCase()))];
+    const deps=p.cteNames.filter((o,oi)=>oi!==i&&body.toUpperCase().includes(o.toUpperCase()));
+    const tables=[];const fmx=/\bFROM\s+([\w`]+)/gi;let mfx;
+    while((mfx=fmx.exec(body))!==null){const t=mfx[1].replace(/`/g,'');if(!SKIP.has(t.toUpperCase()))tables.push(t);}
+    nodes.push(mkNode(cid,`📦 ${name}`,isRec?'cteR':'cte',{
+      w:178,h:52,expandable:true,expandH:240,body,
+      detail:{'Name':name,'Type':isRec?'🔄 RECURSIVE CTE':'Standard CTE',
+        'Depends On':deps.length?deps.join(', '):'(none)',
+        'Uses Tables':tables.length?[...new Set(tables)].join(', '):'—',
+        'Window Fns':cwf.length?cwf.join(', '):'none',
+        'JOINs':cjoin.length?cjoin.map(j=>`${j.type} ${j.table}`).join(', '):'none',
+        'WHERE':ccl['WHERE']?ccl['WHERE'].slice(0,100)+'…':'none',
+        'GROUP BY':ccl['GROUP BY']||'none',
+        'CASE/WHEN':/\bCASE\b[\s\S]+?\bWHEN\b/i.test(body)?'yes':'no'}
+    }));
+    if(deps.length){deps.forEach(d=>{if(cteMap[d])edges.push(mkEdge(cteMap[d],cid,'','rgba(168,85,247,.6)','rgba(124,58,237,.35)',true));});}
+    else{edges.push(mkEdge(mainId,cid,'WITH','rgba(168,85,247,.6)','rgba(124,58,237,.3)',true));}
+  });
+
+  const sqIds=[];
+  p.subqueries.slice(0,6).forEach((sq,i)=>{
+    const sid=nid();sqIds.push(sid);
+    const sj=pJoins(sq.body);const sc=pClauses(sq.body);
+    nodes.push(mkNode(sid,`🔮 ${sq.alias}`,'subq',{w:168,h:50,expandable:true,expandH:230,body:sq.body,
+      detail:{'Alias':sq.alias,'Type':'Inline Subquery',
+        'JOINs':sj.length?sj.map(j=>`${j.type} ${j.table}`).join(', '):'none',
+        'WHERE':sc['WHERE']||'none','GROUP BY':sc['GROUP BY']||'none','HAVING':sc['HAVING']||'none'}
+    }));
+    edges.push(mkEdge(mainId,sid,'inline','rgba(251,191,36,.65)','rgba(202,138,4,.35)',true));
+  });
+
+  const realTables=p.tables.filter(t=>!p.cteNames.map(c=>c.toLowerCase()).includes(t.toLowerCase()));
+  const tableMap={};
+  realTables.forEach(t=>{
+    const tid=nid();tableMap[t]=tid;
+    nodes.push(mkNode(tid,`🗄️ ${t}`,'table',{w:148,h:46,shape:'stad',detail:{'Table':t,'Role':'Base Table'}}));
+    edges.push(mkEdge(mainId,tid,'FROM','rgba(6,182,212,.65)','rgba(2,132,199,.35)'));
+  });
+
+  const clauseIds={};
+  const ccfg=[
+    {k:'JOIN',  check:p.joins.length>0,         label:`🔗 JOIN ×${p.joins.length}`,type:'join',
+      detail:{'Count':p.joins.length,'Joins':p.joins.map(j=>`${j.type} ${j.table}\nON ${j.cond}`).join('\n\n')}},
+    {k:'WHERE', check:!!p.clauses['WHERE'],      label:'🔍 WHERE',   type:'where', detail:{'Condition':p.clauses['WHERE']||''}},
+    {k:'GROUP', check:!!p.clauses['GROUP BY'],   label:'📊 GROUP BY',type:'group', detail:{'Group By':p.clauses['GROUP BY']||''}},
+    {k:'WINDOW',check:p.windowFunctions.length>0,label:`🪟 WINDOW ×${p.windowFunctions.length}`,type:'window',
+      detail:{'Functions':p.windowFunctions.join(', '),'PARTITION BY':p.hasPartitionBy?'yes':'no'}},
+    {k:'HAVING',check:!!p.clauses['HAVING'],     label:'⚗️ HAVING',  type:'having',detail:{'Condition':p.clauses['HAVING']||''}},
+    {k:'UNION', check:p.setOps.length>0,         label:`🔀 ${p.setOps[0]||'UNION'}`,type:'union',detail:{'Operations':p.setOps.join(', ')}},
+    {k:'ORDER', check:!!p.clauses['ORDER BY'],   label:'↕️ ORDER BY',type:'order', detail:{'Order':p.clauses['ORDER BY']||''}},
+    {k:'LIMIT', check:!!p.clauses['LIMIT'],      label:`⛔ LIMIT ${p.clauses['LIMIT']||''}`,type:'limit',detail:{'Value':p.clauses['LIMIT']||''}},
+  ];
+  clauseIds._list=[];
+  ccfg.forEach(c=>{
+    if(!c.check)return;
+    const nId=nid();clauseIds[c.k]=nId;clauseIds._list.push({id:nId,...c});
+    nodes.push(mkNode(nId,c.label,c.type,{w:158,h:46,shape:'rr',detail:c.detail}));
+  });
+
+  const resId=nid();
+  nodes.push(mkNode(resId,'✅ RESULT','result',{w:138,h:52,shape:'stad',
+    detail:{'Output Cols':p.columns.length||'*','Tables Used':p.tables.length,
+      'CTEs':p.cteNames.length,'Joins':p.joins.length,'Subqueries':p.subqueryCount}}));
+
+  const W=1200,pad=50;
+  nodes.find(n=>n.id===mainId).x=W/2-77; nodes.find(n=>n.id===mainId).y=40;
+  const cteNodes=p.cteNames.map(name=>nodes.find(n=>n.id===cteMap[name])).filter(Boolean);
+  if(cteNodes.length){const tw=cteNodes.length*192,sx=Math.max(pad,W/2-tw/2);cteNodes.forEach((n,i)=>{n.x=sx+i*192;n.y=140;});}
+  const row2=[...realTables.map(t=>nodes.find(n=>n.id===tableMap[t])).filter(Boolean),...sqIds.map(s=>nodes.find(n=>n.id===s)).filter(Boolean)];
+  if(row2.length){const tw=row2.length*168,sx=Math.max(pad,W/2-tw/2);row2.forEach((n,i)=>{n.x=sx+i*168;n.y=265;});}
+  const clList=clauseIds._list.map(c=>nodes.find(n=>n.id===c.id)).filter(Boolean);
+  const baseY=(cteNodes.length||row2.length)?385:225;
+  if(clList.length){const mPR=4;clList.forEach((n,i)=>{const col=i%mPR,row=Math.floor(i/mPR);const cnt=Math.min(mPR,clList.length-row*mPR);n.x=W/2-(cnt*172)/2+col*172;n.y=baseY+row*122;});}
+  const maxY=clList.length?Math.max(...clList.map(n=>n.y))+100:baseY+80;
+  nodes.find(n=>n.id===resId).x=W/2-69; nodes.find(n=>n.id===resId).y=maxY+72;
+
+  const finalBody=sql.slice(Math.max(0,sql.lastIndexOf(')')));
+  cteNodes.forEach((cn,i)=>{const name=p.cteNames[i];if(finalBody.toUpperCase().includes(name.toUpperCase()))edges.push(mkEdge(cn.id,resId,'','rgba(168,85,247,.45)','rgba(124,58,237,.25)',true));});
+  sqIds.forEach(s=>edges.push(mkEdge(s,resId,'','rgba(251,191,36,.45)','rgba(202,138,4,.25)',true)));
+  realTables.forEach(t=>{if(!tableMap[t])return;const first=clList[0];if(first)edges.push(mkEdge(tableMap[t],first.id,'','rgba(6,182,212,.5)','rgba(2,132,199,.25)'));else edges.push(mkEdge(tableMap[t],resId,'','rgba(6,182,212,.5)','rgba(2,132,199,.25)'));});
+  clList.forEach((n,i)=>{
+    if(i===0&&realTables.length===0&&cteNodes.length===0&&sqIds.length===0)edges.push(mkEdge(mainId,n.id,'','rgba(100,130,210,.55)','rgba(60,80,160,.25)'));
+    if(i<clList.length-1)edges.push(mkEdge(n.id,clList[i+1].id,'','rgba(100,130,210,.55)','rgba(60,80,160,.25)'));
+    else edges.push(mkEdge(n.id,resId,'','rgba(52,211,153,.55)','rgba(5,150,105,.25)'));
+  });
+  if(clList.length===0&&realTables.length===0&&cteNodes.length===0&&sqIds.length===0)edges.push(mkEdge(mainId,resId,'','rgba(52,211,153,.55)','rgba(5,150,105,.25)'));
+
+  G.nodes=nodes; G.edges=edges;
+}
+
+// ── CANVAS ──
+function initCanvas(){
+  const wrap=document.getElementById('gwrap');
+  const h=graphHeight();
+  wrap.style.height=h+'px';
+  cv=document.getElementById('gc');
+  cv.width=wrap.clientWidth||window.innerWidth-32;
+  cv.height=h;
+  cx2=cv.getContext('2d');
+  attachEvents();
+  startLoop();
+}
+
+function startLoop(){
+  if(_raf)cancelAnimationFrame(_raf);
+  function loop(){_tick+=0.016;render();_raf=requestAnimationFrame(loop);}
+  loop();
+}
+
+function RR(x,y,w,h,r){
+  cx2.beginPath();
+  cx2.moveTo(x+r,y);cx2.lineTo(x+w-r,y);cx2.quadraticCurveTo(x+w,y,x+w,y+r);
+  cx2.lineTo(x+w,y+h-r);cx2.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  cx2.lineTo(x+r,y+h);cx2.quadraticCurveTo(x,y+h,x,y+h-r);
+  cx2.lineTo(x,y+r);cx2.quadraticCurveTo(x,y,x+r,y);cx2.closePath();
+}
+
+function drawNode(n,hov,sel){
+  if(!n.visible)return;
+  const C=NC[n.type]||NC.main;
+  const expandH=n.expanded?n.expandH:n.h;
+  const sw=sel?2.5:hov?2:1.5;
+  cx2.save();cx2.translate(n.x,n.y);
+  cx2.shadowColor=C.g;cx2.shadowBlur=sel?14:hov?10:4;
+
+  // shape path helper
+  const path=()=>{
+    if(n.shape==='hex'){
+      const r=Math.min(n.w,n.h)*.5,hx=n.w/2,hy=n.h/2;
+      cx2.beginPath();
+      for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-30);i===0?cx2.moveTo(hx+r*Math.cos(a),hy+r*Math.sin(a)):cx2.lineTo(hx+r*Math.cos(a),hy+r*Math.sin(a));}
+      cx2.closePath();
+    }else if(n.shape==='stad'){
+      const r2=n.h/2;
+      cx2.beginPath();cx2.arc(r2,r2,r2,Math.PI/2,Math.PI*3/2);cx2.lineTo(n.w-r2,0);cx2.arc(n.w-r2,r2,r2,-Math.PI/2,Math.PI/2);cx2.closePath();
+    }else{
+      RR(0,0,n.w,expandH,10);
+    }
+  };
+
+  // Fill — flat dark with very subtle top tint
+  path();
+  cx2.fillStyle=C.f;cx2.fill();
+  cx2.shadowBlur=0;
+
+  // Border — single color
+  path();
+  const ba=hov||sel?.75:.38;
+  cx2.strokeStyle=C.s.replace(/[\d.]+\)$/,`${ba})`);
+  cx2.lineWidth=sw;cx2.stroke();
+
+  // Top accent bar (rr only) — flat color, no gradient
+  if(n.shape==='rr'){
+    RR(0,0,n.w,2,2);
+    cx2.fillStyle=C.s.replace(/[\d.]+\)$/,'0.55)');
+    cx2.fill();
+  }
+
+  // Expanded body
+  if(n.shape==='rr'&&n.expanded&&n.body){
+    cx2.fillStyle='rgba(0,0,0,.2)';RR(5,n.h+3,n.w-10,n.expandH-n.h-10,6);cx2.fill();
+    cx2.strokeStyle='rgba(255,255,255,.04)';cx2.lineWidth=1;RR(5,n.h+3,n.w-10,n.expandH-n.h-10,6);cx2.stroke();
+    const lines=n.body.replace(/--[^\n]*/g,'').split('\n').map(l=>l.trim()).filter(l=>l.length>0).slice(0,14);
+    cx2.font='10px JetBrains Mono,monospace';
+    lines.forEach((line,li)=>{
+      const trim=line.slice(0,30)+(line.length>30?'…':'');
+      const up=trim.toUpperCase().split(/\s+/)[0];
+      cx2.fillStyle=KW.has(up)?C.s:FN.has(up)?'rgba(103,232,249,.85)':'rgba(200,220,240,.4)';
+      cx2.textAlign='left';cx2.textBaseline='top';cx2.fillText(trim,10,n.h+8+li*14);
+    });
+  }
+
+  // Label
+  cx2.shadowBlur=0;
+  if(hov||sel){cx2.shadowColor=C.g;cx2.shadowBlur=5;}
+  cx2.fillStyle=C.t;
+  cx2.font=`${sel?'700':'600'} ${n.shape==='hex'?'13':'12'}px Inter,ui-sans-serif,sans-serif`;
+  cx2.textAlign='center';cx2.textBaseline='middle';
+  const maxC=Math.floor(n.w/7.2);
+  cx2.fillText(n.label.length>maxC?n.label.slice(0,maxC-1)+'…':n.label,n.w/2,n.h/2);
+  cx2.shadowBlur=0;
+
+  // [+] button
+  if(n.expandable&&n.shape==='rr'){
+    const bx=n.w-20,by=5,bw=14,bh=14;
+    cx2.fillStyle=n.expanded?C.s.replace(/[\d.]+\)$/,'0.25)'):'rgba(255,255,255,.06)';
+    RR(bx,by,bw,bh,4);cx2.fill();
+    cx2.strokeStyle=n.expanded?C.s:'rgba(255,255,255,.18)';cx2.lineWidth=1;RR(bx,by,bw,bh,4);cx2.stroke();
+    cx2.fillStyle=n.expanded?C.t:'rgba(150,170,200,.7)';
+    cx2.font='bold 11px sans-serif';cx2.textAlign='center';cx2.textBaseline='middle';
+    cx2.fillText(n.expanded?'−':'+',bx+bw/2,by+bh/2+.5);
+  }
+
+  // Selection ring
+  if(sel){
+    cx2.setLineDash([5,4]);
+    cx2.strokeStyle=C.s.replace(/[\d.]+\)$/,'0.7)');
+    cx2.lineWidth=1.5;
+    RR(-4,-4,n.w+8,expandH+8,14);cx2.stroke();
+    cx2.setLineDash([]);
+  }
+  cx2.restore();
+}
+
+function anchor(n,tx,ty){
+  const eh=n.expanded?n.expandH:n.h;
+  const cx3=n.x+n.w/2,cy3=n.y+eh/2;
+  const dx=tx-cx3,dy=ty-cy3;
+  if(Math.abs(dy)>=Math.abs(dx)){return dy>0?{x:cx3,y:n.y+eh}:{x:cx3,y:n.y};}
+  else{return dx>0?{x:n.x+n.w,y:cy3}:{x:n.x,y:cy3};}
+}
+
+// Cubic bezier point
+function bezPt(p0,p1,p2,p3,t){
+  const m=1-t;return m*m*m*p0+3*m*m*t*p1+3*m*t*t*p2+t*t*t*p3;
+}
+
+function drawEdge(e){
+  const src=G.nodes.find(n=>n.id===e.f),dst=G.nodes.find(n=>n.id===e.t);
+  if(!src||!dst||!src.visible||!dst.visible)return;
+  const scx=src.x+src.w/2,scy=src.y+(src.expanded?src.expandH:src.h)/2;
+  const dcx=dst.x+dst.w/2,dcy=dst.y+(dst.expanded?dst.expandH:dst.h)/2;
+  const s=anchor(src,dcx,dcy),d=anchor(dst,scx,scy);
+  const cp1x=s.x,cp1y=(s.y+d.y)/2,cp2x=d.x,cp2y=(s.y+d.y)/2;
+
+  cx2.save();
+  // Gradient line
+  const lg=cx2.createLinearGradient(s.x,s.y,d.x,d.y);
+  lg.addColorStop(0,e.color);lg.addColorStop(1,e.colorB);
+  cx2.strokeStyle=lg;cx2.lineWidth=1.5;
+  if(e.dashed)cx2.setLineDash([5,4]);
+  cx2.beginPath();cx2.moveTo(s.x,s.y);cx2.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,d.x,d.y);
+  cx2.stroke();cx2.setLineDash([]);
+
+  // ── Animated flow particles ──
+  const numDots=e.dashed?1:2;
+  const offset=(parseInt(e.f.replace(/\D/g,''))||0)*0.31;
+  for(let k=0;k<numDots;k++){
+    const t=(((_tick*0.32)+(offset)+(k/numDots))%1);
+    const px=bezPt(s.x,cp1x,cp2x,d.x,t);
+    const py=bezPt(s.y,cp1y,cp2y,d.y,t);
+    // Glow halo
+    cx2.shadowColor=e.color;cx2.shadowBlur=6;
+    cx2.beginPath();cx2.arc(px,py,2.5,0,Math.PI*2);
+    cx2.fillStyle=e.color;cx2.fill();
+    cx2.shadowBlur=0;
+    cx2.beginPath();cx2.arc(px,py,1.2,0,Math.PI*2);
+    cx2.fillStyle='rgba(255,255,255,.85)';cx2.fill();
+  }
+  cx2.shadowBlur=0;
+
+  // Arrowhead
+  const sign=d.y>=s.y?1:-1;
+  cx2.fillStyle=e.color;cx2.shadowColor=e.color;cx2.shadowBlur=4;
+  cx2.beginPath();cx2.moveTo(d.x,d.y);cx2.lineTo(d.x-6,d.y-9*sign);cx2.lineTo(d.x+6,d.y-9*sign);cx2.closePath();cx2.fill();
+  cx2.shadowBlur=0;
+
+  if(e.label){
+    cx2.fillStyle='rgba(140,165,210,.65)';cx2.font='9px JetBrains Mono,monospace';
+    cx2.textAlign='center';cx2.textBaseline='middle';
+    cx2.fillText(e.label,(s.x+d.x)/2,(s.y+d.y)/2-8);
+  }
+  cx2.restore();
+}
+
+function drawBackground(){
+  const W=cv.width, H=cv.height;
+
+  // 1. Base fill — deep slate, slightly blue-tinted
+  cx2.fillStyle='#0d0f1a';
+  cx2.fillRect(0,0,W,H);
+
+  // 2. Radial ambient glows pinned to canvas corners (not world-space)
+  const glows=[
+    {x:W*.15, y:H*.2,  r:W*.55, c:'rgba(0,200,224,.045)'},   // cyan top-left
+    {x:W*.85, y:H*.8,  r:W*.5,  c:'rgba(181,122,240,.04)'},   // violet bottom-right
+    {x:W*.8,  y:H*.1,  r:W*.35, c:'rgba(126,201,139,.025)'},  // green top-right
+  ];
+  glows.forEach(g=>{
+    const gr=cx2.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r);
+    gr.addColorStop(0,g.c);
+    gr.addColorStop(1,'rgba(0,0,0,0)');
+    cx2.fillStyle=gr;
+    cx2.fillRect(0,0,W,H);
+  });
+
+  // 3. Dot grid in world-space
+  cx2.save();
+  cx2.translate(G.cam.x,G.cam.y);
+  cx2.scale(G.cam.z,G.cam.z);
+  const spacing=44;
+  const ox=(-G.cam.x/G.cam.z)%spacing, oy=(-G.cam.y/G.cam.z)%spacing;
+  cx2.fillStyle='rgba(255,255,255,.04)';
+  for(let x=ox-spacing; x<W/G.cam.z+spacing; x+=spacing){
+    for(let y=oy-spacing; y<H/G.cam.z+spacing; y+=spacing){
+      cx2.beginPath();cx2.arc(x,y,1,0,Math.PI*2);cx2.fill();
+    }
+  }
+  cx2.restore();
+}
+
+function render(){
+  if(!cv||!cx2)return;
+  cx2.clearRect(0,0,cv.width,cv.height);
+  drawBackground();
+  cx2.save();
+  cx2.translate(G.cam.x,G.cam.y);cx2.scale(G.cam.z,G.cam.z);
+  G.edges.forEach(e=>drawEdge(e));
+  G.nodes.forEach(n=>drawNode(n,n.id===G.hover,n.id===G.sel));
+  cx2.restore();
+}
+function toW(cx3,cy3){return{x:(cx3-G.cam.x)/G.cam.z,y:(cy3-G.cam.y)/G.cam.z};}
+
+function hitTest(wx,wy){
+  for(let i=G.nodes.length-1;i>=0;i--){
+    const n=G.nodes[i];if(!n.visible)continue;
+    const eh=n.expanded?n.expandH:n.h;
+    if(wx>=n.x&&wx<=n.x+n.w&&wy>=n.y&&wy<=n.y+eh)return n;
+  }
+  return null;
+}
+
+function hitExpand(n,wx,wy){
+  if(!n.expandable||n.shape!=='rr')return false;
+  return wx>=n.x+n.w-19&&wx<=n.x+n.w-6&&wy>=n.y+5&&wy<=n.y+18;
+}
+
+function isMobile(){return window.innerWidth<=640;}
+function graphHeight(){return isMobile()?Math.round(window.innerHeight*0.55):520;}
+
+function toggleSamples(){
+  const list=document.getElementById('samples-list');
+  const arrow=document.getElementById('samples-arrow');
+  const open=list.classList.toggle('open');
+  arrow.textContent=open?'▴':'▾';
+}
+
+function attachEvents(){
+  // ── Mouse ──
+  cv.addEventListener('mousedown',e=>{
+    const r=cv.getBoundingClientRect();
+    const w=toW(e.clientX-r.left,e.clientY-r.top);
+    const hit=hitTest(w.x,w.y);
+    if(hit){
+      if(hitExpand(hit,w.x,w.y)){hit.expanded=!hit.expanded;render();return;}
+      G.drag=hit;G.dragOff={x:w.x-hit.x,y:w.y-hit.y};
+      G.sel=hit.id;showPanel(hit);render();
+    }else{
+      G.pan=true;G.panStart={x:e.clientX,y:e.clientY};G.camStart={...G.cam};
+      G.sel=null;closePanel();
+    }
+  });
+  cv.addEventListener('mousemove',e=>{
+    const r=cv.getBoundingClientRect();
+    const w=toW(e.clientX-r.left,e.clientY-r.top);
+    if(G.drag){G.drag.x=w.x-G.dragOff.x;G.drag.y=w.y-G.dragOff.y;render();return;}
+    if(G.pan){G.cam.x=G.camStart.x+(e.clientX-G.panStart.x);G.cam.y=G.camStart.y+(e.clientY-G.panStart.y);render();return;}
+    const hit=hitTest(w.x,w.y);
+    const nh=hit?hit.id:null;
+    if(nh!==G.hover){G.hover=nh;cv.style.cursor=hit?'pointer':'grab';render();}
+  });
+  cv.addEventListener('mouseup',()=>{G.pan=false;G.drag=null;G.dragOff=null;});
+  cv.addEventListener('mouseleave',()=>{G.pan=false;G.drag=null;G.dragOff=null;});
+  cv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const r=cv.getBoundingClientRect();
+    const cx3=e.clientX-r.left,cy3=e.clientY-r.top;
+    const f=e.deltaY<0?1.1:0.91;
+    const nz=Math.max(0.2,Math.min(3,G.cam.z*f));
+    G.cam.x=cx3-(cx3-G.cam.x)*(nz/G.cam.z);G.cam.y=cy3-(cy3-G.cam.y)*(nz/G.cam.z);G.cam.z=nz;
+    render();
+  },{passive:false});
+
+  // ── Touch ──
+  let lastDist=0,lastMidX=0,lastMidY=0;
+  let touchStart=null,touchCamStart=null;
+  let tapTimer=null,lastTap=0;
+  let pinchHintShown=false;
+
+  cv.addEventListener('touchstart',e=>{
+    e.preventDefault();
+    const r=cv.getBoundingClientRect();
+
+    if(e.touches.length===1){
+      const t=e.touches[0];
+      const w=toW(t.clientX-r.left,t.clientY-r.top);
+      const hit=hitTest(w.x,w.y);
+      if(hit){
+        // Double-tap to toggle expand
+        const now=Date.now();
+        if(now-lastTap<300&&hit.expandable){
+          hit.expanded=!hit.expanded;render();lastTap=0;return;
+        }
+        lastTap=now;
+        // Single tap: start drag (with 120ms threshold to distinguish tap from drag)
+        G.drag=hit;G.dragOff={x:w.x-hit.x,y:w.y-hit.y};
+        G.sel=hit.id;
+        // Show panel after brief delay (only if no significant drag)
+        if(tapTimer)clearTimeout(tapTimer);
+        const startX=t.clientX,startY=t.clientY;
+        tapTimer=setTimeout(()=>{
+          if(G.drag===hit)showPanel(hit);
+          render();
+        },180);
+      }else{
+        G.drag=null;
+        G.pan=true;
+        touchStart={x:t.clientX,y:t.clientY};
+        touchCamStart={...G.cam};
+        G.sel=null;
+        // Don't close panel on pan start
+      }
+    }
+
+    if(e.touches.length===2){
+      G.drag=null;G.pan=false;
+      const t0=e.touches[0],t1=e.touches[1];
+      lastDist=Math.hypot(t0.clientX-t1.clientX,t0.clientY-t1.clientY);
+      lastMidX=(t0.clientX+t1.clientX)/2-r.left;
+      lastMidY=(t0.clientY+t1.clientY)/2-r.top;
+      // Show pinch hint once
+      if(!pinchHintShown){
+        const hint=document.getElementById('pinch-hint');
+        if(hint){hint.classList.add('show');setTimeout(()=>hint.classList.remove('show'),1500);}
+        pinchHintShown=true;
+      }
+    }
+  },{passive:false});
+
+  cv.addEventListener('touchmove',e=>{
+    e.preventDefault();
+    const r=cv.getBoundingClientRect();
+
+    if(e.touches.length===1){
+      const t=e.touches[0];
+      const w=toW(t.clientX-r.left,t.clientY-r.top);
+      if(G.drag){
+        // Cancel tap panel show if moved significantly
+        if(tapTimer){
+          const dx=t.clientX-(touchStart?.x||t.clientX),dy=t.clientY-(touchStart?.y||t.clientY);
+          if(Math.hypot(dx,dy)>8)clearTimeout(tapTimer);
+        }
+        G.drag.x=w.x-G.dragOff.x;G.drag.y=w.y-G.dragOff.y;render();
+      }else if(G.pan&&touchStart){
+        G.cam.x=touchCamStart.x+(t.clientX-touchStart.x);
+        G.cam.y=touchCamStart.y+(t.clientY-touchStart.y);render();
+      }
+    }
+
+    if(e.touches.length===2){
+      const t0=e.touches[0],t1=e.touches[1];
+      const dist=Math.hypot(t0.clientX-t1.clientX,t0.clientY-t1.clientY);
+      const midX=(t0.clientX+t1.clientX)/2-r.left;
+      const midY=(t0.clientY+t1.clientY)/2-r.top;
+      if(lastDist>0){
+        const factor=dist/lastDist;
+        const nz=Math.max(0.2,Math.min(3,G.cam.z*factor));
+        // Zoom around pinch midpoint
+        G.cam.x=midX-(midX-G.cam.x)*(nz/G.cam.z);
+        G.cam.y=midY-(midY-G.cam.y)*(nz/G.cam.z);
+        G.cam.z=nz;
+        // Pan with midpoint movement
+        G.cam.x+=midX-lastMidX;G.cam.y+=midY-lastMidY;
+      }
+      lastDist=dist;lastMidX=midX;lastMidY=midY;
+      render();
+    }
+  },{passive:false});
+
+  cv.addEventListener('touchend',e=>{
+    if(e.touches.length===0){
+      G.pan=false;G.drag=null;G.dragOff=null;lastDist=0;
+    }
+    if(e.touches.length<2){lastDist=0;}
+  },{passive:false});
+
+  // Swipe down to close bottom sheet panel on mobile
+  let sheetStartY=0;
+  const panel=document.getElementById('panel');
+  panel.addEventListener('touchstart',e=>{
+    sheetStartY=e.touches[0].clientY;
+  },{passive:true});
+  panel.addEventListener('touchmove',e=>{
+    const dy=e.touches[0].clientY-sheetStartY;
+    if(dy>60)closePanel();
+  },{passive:true});
+}
+
+function gFit(){
+  if(!G.nodes.length||!cv)return;
+  const v=G.nodes.filter(n=>n.visible);
+  const xs=v.map(n=>n.x),ys=v.map(n=>n.y);
+  const xe=v.map(n=>n.x+n.w),ye=v.map(n=>n.y+(n.expanded?n.expandH:n.h));
+  const mx=Math.min(...xs)-30,my=Math.min(...ys)-30;
+  const MX=Math.max(...xe)+30,MY=Math.max(...ye)+30;
+  const sz=Math.min(cv.width/(MX-mx),cv.height/(MY-my),1.4)*0.9;
+  G.cam.z=sz;G.cam.x=-mx*sz+(cv.width-(MX-mx)*sz)/2;G.cam.y=-my*sz+(cv.height-(MY-my)*sz)/2;
+  render();
+}
+function gExpandAll(){G.nodes.forEach(n=>{if(n.expandable)n.expanded=true;});render();}
+function gCollapseAll(){G.nodes.forEach(n=>n.expanded=false);render();}
+function gReset(){G.cam={x:40,y:30,z:0.85};render();}
+
+// ─── PANEL ───
+let _panelSQL=''; // store current node's SQL body for panel copy button
+
+function showPanel(node){
+  const C=NC[node.type]||NC.main;
+  const TL={main:'COMMAND',cte:'CTE',cteR:'RECURSIVE CTE',table:'TABLE',
+    join:'JOIN',where:'WHERE',group:'GROUP BY',having:'HAVING',order:'ORDER BY',
+    limit:'LIMIT',window:'WINDOW FN',union:'SET OPERATION',result:'RESULT',subq:'SUBQUERY'};
+  _panelSQL = node.body || '';
+  // hide copy SQL button if no body
+  const pcb = document.getElementById('panel-cpybtn');
+  if(pcb) pcb.style.display = _panelSQL ? 'inline-flex' : 'none';
+  document.getElementById('ptitle').textContent=node.label;
+  document.getElementById('ptitle').style.color=C.t;
+
+  let h=`<div style="display:inline-block;padding:3px 10px;border-radius:4px;font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;letter-spacing:.5px;margin-bottom:14px;background:${C.f};border:1px solid ${C.s};color:${C.t}">${TL[node.type]||node.type}</div>`;
+
+  if(Object.keys(node.detail).length){
+    h+=`<div class="psec"><div class="psect">Properties</div>`;
+    // Keys that contain SQL and should be syntax-highlighted
+    const sqlKeys=new Set(['Joins','Condition','Group By','Order','WHERE','HAVING','Functions','SQL']);
+    Object.entries(node.detail).forEach(([k,v])=>{
+      if(!v&&v!==0)return;
+      const str=String(v);
+      const isSql=sqlKeys.has(k)||str.includes('\n')||(str.length>40&&/\b(SELECT|FROM|WHERE|JOIN|ON|GROUP|ORDER|COUNT|SUM|AVG|CASE|AND|OR)\b/i.test(str));
+      const safeStr=str.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+      const copyBtn=`<button class="cpybtn pcopy" data-sql="${safeStr}" style="padding:2px 7px;font-size:10px;flex-shrink:0">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        copy
+      </button>`;
+      if(isSql){
+        h+=`<div class="prow" style="flex-direction:column;gap:4px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div class="pkey" style="padding-top:0">${k}</div>${copyBtn}
+          </div>
+          <div class="pcode">${hlSQL(str)}</div>
+        </div>`;
+      }else{
+        h+=`<div class="prow"><div class="pkey">${k}</div><div class="pval">${str.replace(/</g,'&lt;')}</div></div>`;
+      }
+    });
+    h+=`</div>`;
+  }
+  if(node.body){
+    const safeBody=node.body.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+    h+=`<div class="psec">
+      <div class="psect" style="justify-content:space-between">
+        <span>SQL Body</span>
+        <button class="cpybtn pcopy" data-sql="${safeBody}" style="padding:2px 8px;font-size:10px">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          copy
+        </button>
+      </div>
+      <div class="pcode">${hlSQL(node.body)}</div>
+    </div>`;
+  }
+  if(node.expandable){
+    const hint=isMobile()
+      ?'💡 Double-tap node untuk toggle expand SQL body langsung di canvas.'
+      :'💡 Klik <strong style="color:#d8b4fe">[+]</strong> di pojok kanan atas node untuk expand. Atau klik <strong style="color:#d8b4fe">Expand All</strong>.';
+    h+=`<div class="phint">${hint}</div>`;
+  }
+  document.getElementById('pbody').innerHTML=h;
+
+  // Wire up copy buttons via delegation (avoids inline onclick + JSON escaping)
+  document.getElementById('pbody').querySelectorAll('.pcopy').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const text=btn.getAttribute('data-sql');
+      copyWithFeedback(btn, text);
+    });
+  });
+  document.getElementById('panel').classList.add('open');
+  if(isMobile())document.getElementById('overlay').classList.add('show');
+}
+function closePanel(){
+  document.getElementById('panel').classList.remove('open');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+// ─── LEGEND ───
+function renderLegend(){
+  const items=[
+    {c:'#00e5ff',l:'Command'},{c:'#9d69f0',l:'CTE'},{c:'#f43f5e',l:'Recursive CTE'},
+    {c:'#0891b2',l:'Table'},{c:'#db2777',l:'JOIN'},{c:'#d97706',l:'WHERE'},
+    {c:'#059669',l:'GROUP BY'},{c:'#0d9488',l:'Window Fn'},{c:'#ca8a04',l:'Subquery'},
+    {c:'#4f46e5',l:'ORDER BY'},{c:'#6366f1',l:'Set Op'},{c:'#16a34a',l:'Result'},
+  ];
+  document.getElementById('gleg').innerHTML=items.map(i=>`
+    <div class="gli">
+      <div class="gld" style="background:${i.c}18;border:1.5px solid ${i.c};box-shadow:0 0 5px ${i.c}44"></div>
+      <span>${i.l}</span>
+    </div>`).join('');
+}
+
+// ─── CARDS ───
+function renderCards(p,sql){
+  const words=sql.split(/\s+/).filter(Boolean).length;
+  const lines=sql.split('\n').length;
+  const cl=p.complexity<=4?'Simple':p.complexity<=9?'Moderate':p.complexity<=14?'Complex':'Very Complex';
+  const cc=p.complexity<=4?'#10b981':p.complexity<=9?'#f59e0b':p.complexity<=14?'#ef4444':'#ff3860';
+  const cp=Math.round(p.complexity/20*100);
+
+  const c=[
+    {i:'🗄️',t:'Tables',h:p.tables.length?p.tables.map(t=>`<span class="tag tbl">${t}</span>`).join(''):'<span style="color:var(--muted)">—</span>'},
+    {i:'📦',t:'CTEs',h:p.cteNames.length?p.cteNames.map((c,i)=>`<span class="tag tpu">${c}${p.isRecursive&&i===0?' 🔄':''}</span>`).join(''):'<span style="color:var(--muted)">none</span>'},
+    {i:'🔮',t:'Subqueries',h:`<span class="cv">${p.subqueryCount} inline</span>`},
+    {i:'🔗',t:'Joins',h:p.joins.length?p.joins.map(j=>`<span class="tag tpk">${j.type} ${j.table}</span>`).join(''):'<span style="color:var(--muted)">none</span>'},
+    {i:'🪟',t:'Window Fns',h:p.windowFunctions.length?p.windowFunctions.map(f=>`<span class="tag ttl">${f}</span>`).join('')+(p.hasPartitionBy?'<span class="tag tye">PARTITION</span>':''):'<span style="color:var(--muted)">none</span>'},
+    {i:'🔀',t:'Set Ops',h:p.setOps.length?p.setOps.map(s=>`<span class="tag tbl">${s}</span>`).join(''):'<span style="color:var(--muted)">none</span>'},
+    {i:'⚡',t:'Functions',h:p.functions.length?p.functions.slice(0,6).map(f=>`<span class="tag tbl">${f}</span>`).join('')+(p.functions.length>6?`<span class="tag tbl">+${p.functions.length-6}</span>`:''):'<span style="color:var(--muted)">none</span>'},
+    {i:'📌',t:'Columns',h:p.columns.length?p.columns.slice(0,5).map(c=>`<span class="tag tgr">${c.length>16?c.slice(0,15)+'…':c}</span>`).join('')+(p.columns.length>5?`<span class="tag tbl">+${p.columns.length-5}</span>`:''):'<span style="color:var(--muted)">—</span>'},
+    {i:'📏',t:'Stats',h:`<div class="cv">${words} words · ${lines} lines<br>${sql.length} chars${p.hasComments?' · has comments':''}</div>`},
+    {i:'⚠️',t:'Complexity',h:`<div class="cv" style="color:${cc}">${cl} <span style="color:var(--muted);font-size:10px">(${p.complexity}/20)</span></div><div class="cbar"><div class="cbari" style="width:${cp}%;background:${cc}"></div></div>`},
+  ];
+
+  const el=document.getElementById('cards');el.innerHTML='';
+  c.forEach((x,i)=>{
+    const d=document.createElement('div');d.className='card';d.style.animationDelay=(i*.04)+'s';
+    d.innerHTML=`<div class="ci">${x.i}</div><div class="ct">${x.t}</div><div>${x.h}</div>`;
+    el.appendChild(d);
+  });
+}
+
+// ─── MAIN ───
+function visualize(){
+  const sql=document.getElementById('sqlin').value.trim();
+  const errEl=document.getElementById('err'),outEl=document.getElementById('out');
+  errEl.classList.remove('show');
+  if(!sql){errEl.textContent='⚠ Masukkan SQL query terlebih dahulu.';errEl.classList.add('show');outEl.classList.remove('show');return;}
+  let p;try{p=pSQL(sql);}catch(e){errEl.textContent='⚠ '+e.message;errEl.classList.add('show');outEl.classList.remove('show');return;}
+
+  outEl.classList.add('show');
+  const ico={SELECT:'🔍',INSERT:'➕',UPDATE:'✏️',DELETE:'🗑️',CREATE:'🏗️',DROP:'💥',ALTER:'🔧',OTHER:'⚙️'};
+  document.getElementById('qbadge').innerHTML=`<span class="qbadge b${p.type}">${ico[p.type]||'⚙️'} ${p.type}</span>`;
+
+  buildGraph(p,sql);
+  if(!cv){initCanvas();}else{
+    const wrap=document.getElementById('gwrap');
+    const h=graphHeight();
+    wrap.style.height=h+'px';
+    cv.width=wrap.clientWidth||window.innerWidth-32;
+    cv.height=h;
+    startLoop();
+  }
+  G.cam={x:40,y:30,z:0.85};G.hover=null;G.sel=null;
+  render();
+  setTimeout(gFit,100);
+
+  renderLegend();
+  renderCards(p,sql);
+}
+
+function cpySQL(){
+  const sql=document.getElementById('sqlin').value;
+  const b=document.getElementById('cpybtn');
+  const done=()=>{
+    if(!b)return;
+    const prev=b.innerHTML;
+    b.innerHTML=`<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> copied!`;
+    b.style.color='var(--cy)';b.style.borderColor='var(--cy-border)';
+    setTimeout(()=>{b.innerHTML=prev;b.style.color='';b.style.borderColor='';},1600);
+  };
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(sql).then(done).catch(()=>{fallbackCopy(sql);done();});
+  }else{
+    fallbackCopy(sql);done();
+  }
+}
+function fallbackCopy(text){
+  const ta=document.createElement('textarea');
+  ta.value=text;ta.style.cssText='position:fixed;top:-9999px;left:-9999px;opacity:0;';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');}catch(e){}
+  document.body.removeChild(ta);
+}
+function copyText(text){
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(text).catch(()=>fallbackCopy(text));
+  }else{fallbackCopy(text);}
+}
+function copyWithFeedback(btn, text){
+  copyText(text);
+  if(!btn)return;
+  const prev=btn.innerHTML;
+  const check=`<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> copied!`;
+  btn.innerHTML=check;
+  btn.style.color='var(--cy)';btn.style.borderColor='var(--cy-border)';
+  setTimeout(()=>{btn.innerHTML=prev;btn.style.color='';btn.style.borderColor='';},1600);
+}
+function copyPanelSQL(){
+  if(!_panelSQL)return;
+  const b=document.getElementById('panel-cpybtn');
+  copyWithFeedback(b, _panelSQL);
+}
+
+window.addEventListener('resize',()=>{
+  if(cv){
+    const wrap=document.getElementById('gwrap');
+    const h=graphHeight();
+    wrap.style.height=h+'px';
+    cv.width=wrap.clientWidth||window.innerWidth-32;
+    cv.height=h;
+    render();
+  }
+});
+
+ls('megacte');
+updateEditor();
+</script>
+</body>
+</html>
