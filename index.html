@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Query Visualizer</title>
+<title>SQL Visualizer</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* ══ Cyberpunk — restrained ══
@@ -382,7 +382,7 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 <header>
   <div class="logo">⚡</div>
   <div class="hinfo">
-    <h1>Query Visualizer</h1>
+    <h1>SQL Visualizer</h1>
     <div class="sub">// interactive node graph</div>
   </div>
 </header>
@@ -813,33 +813,107 @@ function exBody(sql,start){
   return{body:b.trim(),end:p};
 }
 
+// Strip only subquery parens (SELECT inside parens), keep function parens intact
+function stripSubqueries(sql){
+  let out='',i=0;
+  while(i<sql.length){
+    if(sql[i]==='('){
+      // Check if this opens a subquery
+      const rest=sql.slice(i+1).trimStart();
+      if(/^SELECT\b/i.test(rest)){
+        // Skip entire paren group
+        let depth=1,j=i+1;
+        while(j<sql.length&&depth>0){
+          if(sql[j]==='(')depth++;
+          else if(sql[j]===')'){depth--;if(depth===0){j++;break;}}
+          j++;
+        }
+        // Leave a placeholder so surrounding syntax stays valid
+        out+='(__subq__)';
+        i=j;continue;
+      }
+    }
+    out+=sql[i];i++;
+  }
+  return out;
+}
+
 function pJoins(sql){
+  const flat=stripSubqueries(sql).replace(/\s+/g,' ');
   const j=[];
-  const rx=/\b((?:INNER|LEFT|RIGHT|FULL\s+OUTER|CROSS)?\s*JOIN)\s+(\w+)(?:\s+(\w+))?\s+ON\s+([\s\S]+?)(?=\s+(?:INNER|LEFT|RIGHT|FULL|CROSS|WHERE|GROUP|ORDER|LIMIT|;)|$)/gi;
-  let m;while((m=rx.exec(sql))!==null)j.push({type:m[1].trim().toUpperCase(),table:m[2],alias:m[3]||'',cond:m[4].trim().slice(0,120)});
+  const rx=/\b((?:INNER|LEFT|RIGHT|FULL\s+OUTER|CROSS)?\s*JOIN)\s+(\w+)(?:\s+AS\s+)?(?:\s*(\w+))?\s+ON\s+([\s\S]+?)(?=\s+(?:INNER|LEFT|RIGHT|FULL|CROSS|JOIN|WHERE|GROUP|ORDER|LIMIT|UNION|;)|$)/gi;
+  let m;while((m=rx.exec(flat))!==null){
+    const table=m[2],alias=m[3]&&m[3].toUpperCase()!=='ON'?m[3]:'';
+    j.push({type:m[1].trim().toUpperCase(),table,alias,cond:m[4].trim().slice(0,120)});
+  }
   return j;
 }
 
 function pClauses(sql){
-  const c={},clean=sql.replace(/\s+/g,' ').trim();
+  const c={};
+  const flat=stripSubqueries(sql).replace(/\s+/g,' ').trim();
   const pts=[
-    {k:'SELECT',r:/\bSELECT\s+(?:DISTINCT\s+)?([\s\S]+?)\s+FROM\b/i},
-    {k:'FROM',r:/\bFROM\s+([\w`,.]+?)(?:\s+(?:INNER|LEFT|RIGHT|FULL|CROSS|JOIN|WHERE|GROUP|HAVING|ORDER|LIMIT|UNION|;|$))/i},
-    {k:'WHERE',r:/\bWHERE\s+([\s\S]+?)(?:\s+(?:GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|UNION|;|$))/i},
-    {k:'GROUP BY',r:/\bGROUP\s+BY\s+([\s\S]+?)(?:\s+(?:HAVING|ORDER\s+BY|LIMIT|UNION|;|$))/i},
-    {k:'HAVING',r:/\bHAVING\s+([\s\S]+?)(?:\s+(?:ORDER\s+BY|LIMIT|UNION|;|$))/i},
-    {k:'ORDER BY',r:/\bORDER\s+BY\s+([\s\S]+?)(?:\s+(?:LIMIT|UNION|;|$))/i},
-    {k:'LIMIT',r:/\bLIMIT\s+(\d+(?:\s*,\s*\d+)?)/i},
-    {k:'SET',r:/\bSET\s+([\s\S]+?)(?:\s+WHERE|;|$)/i},
-    {k:'VALUES',r:/\bVALUES\s+(\([\s\S]+?\))/i},
+    {k:'SELECT',  r:/\bSELECT\s+(?:DISTINCT\s+)?([\s\S]+?)\s+FROM\b/i},
+    {k:'FROM',    r:/\bFROM\s+([\w`,.]+?)(?:\s+(?:INNER|LEFT|RIGHT|FULL|CROSS|JOIN|WHERE|GROUP|HAVING|ORDER|LIMIT|UNION|;)|$)/i},
+    {k:'WHERE',   r:/\bWHERE\s+([\s\S]+?)(?=\s+(?:GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|UNION\b|;)|$)/i},
+    {k:'GROUP BY',r:/\bGROUP\s+BY\s+([\s\S]+?)(?=\s+(?:HAVING|ORDER\s+BY|LIMIT|UNION\b|;)|$)/i},
+    {k:'HAVING',  r:/\bHAVING\s+([\s\S]+?)(?=\s+(?:ORDER\s+BY|LIMIT|UNION\b|;)|$)/i},
+    {k:'ORDER BY',r:/\bORDER\s+BY\s+([\s\S]+?)(?=\s+(?:LIMIT|UNION\b|;)|$)/i},
+    {k:'LIMIT',   r:/\bLIMIT\s+(\d+(?:\s*,\s*\d+)?)/i},
+    {k:'SET',     r:/\bSET\s+([\s\S]+?)(?=\s+WHERE|;|$)/i},
+    {k:'VALUES',  r:/\bVALUES\s+(\([\s\S]+?\))/i},
   ];
-  pts.forEach(p=>{const m=p.r.exec(clean);if(m)c[p.k]=(m[1]||'').trim();});
+  pts.forEach(p=>{const m=p.r.exec(flat);if(m)c[p.k]=(m[1]||'').trim();});
+  // For WHERE and GROUP BY, also extract from original SQL to preserve subquery context
+  // Replace __subq__ placeholder with (...subquery...) for readability
+  Object.keys(c).forEach(k=>{
+    c[k]=c[k].replace(/\(__subq__\)/g,'(...)');
+  });
+  return c;
+}
+
+// Extract clause values from original SQL with full subquery content preserved
+function pClausesRaw(sql){
+  const c={};
+  // Extract clause values at depth=0 (top-level only, not inside subqueries)
+  function extractClause(kw, stopKws){
+    const kwRx=new RegExp('\\b'+kw.replace(/ /,'\\s+')+'\\b','ig');
+    let m;
+    while((m=kwRx.exec(sql))!==null){
+      // Check depth at this position
+      let d=0;for(let i=0;i<m.index;i++){if(sql[i]==='(')d++;else if(sql[i]===')')d--;}
+      if(d>0)continue;
+      const valStart=m.index+m[0].length;
+      const rest=sql.slice(valStart);
+      // Find stop at depth=0
+      let stopIdx=rest.length;
+      for(const sk of stopKws){
+        const skRx=new RegExp('\\b'+sk.replace(/ /,'\\s+')+'\\b','i');
+        const skRxG=new RegExp('\\b'+sk.replace(/ /,'\\s+')+'\\b','ig');
+        let sm2;
+        while((sm2=skRxG.exec(rest))!==null){
+          let d2=0;for(let i=0;i<sm2.index;i++){if(rest[i]==='(')d2++;else if(rest[i]===')')d2--;}
+          if(d2===0&&sm2.index<stopIdx){stopIdx=sm2.index;break;}
+        }
+      }
+      return rest.slice(0,stopIdx).trim().replace(/[;]?\s*$/,'');
+    }
+    return null;
+  }
+  const r1=extractClause('WHERE',['GROUP BY','ORDER BY','HAVING','LIMIT']);
+  if(r1)c['WHERE']=r1;
+  const r2=extractClause('GROUP BY',['HAVING','ORDER BY','LIMIT','UNION']);
+  if(r2)c['GROUP BY']=r2;
+  const r3=extractClause('HAVING',['ORDER BY','LIMIT','UNION']);
+  if(r3)c['HAVING']=r3;
+  const r4=extractClause('ORDER BY',['LIMIT','UNION']);
+  if(r4)c['ORDER BY']=r4;
   return c;
 }
 
 function pSQL(sql){
   const clean=sql.replace(/\s+/g,' ').trim();
-  const r={type:'OTHER',clauses:{},tables:[],columns:[],joins:[],functions:[],
+  const r={type:'OTHER',clauses:{},clausesRaw:{},tables:[],columns:[],joins:[],functions:[],
     cteNames:[],cteBodies:[],subqueries:[],windowFunctions:[],setOps:[],
     isRecursive:false,hasCaseWhen:false,hasComments:false,hasPartitionBy:false,
     subqueryCount:0,complexity:0};
@@ -872,13 +946,65 @@ function pSQL(sql){
   }
   r.subqueryCount=r.subqueries.length;
 
-  r.clauses=pClauses(sql);
-  r.joins=pJoins(sql);
+  // For CTEs, parse clauses/joins from the final SELECT only
+  let sqlForClauses=sql;
+  if(r.cteNames.length>0){
+    // Find the last occurrence of )\nSELECT pattern = end of CTE definitions
+    const finalSelectRx=/\)\s*\n\s*(SELECT[\s\S]+)$/i;
+    const fm2=finalSelectRx.exec(sql);
+    if(fm2)sqlForClauses=fm2[1];
+  }
+  r.clauses=pClauses(sqlForClauses);
+  // For display in panel, use raw (non-stripped) clauses so subqueries show as actual SQL
+  r.clausesRaw=pClausesRaw(sqlForClauses);
+  r.joins=pJoins(sqlForClauses);
 
-  // Tables
-  const fm=/\bFROM\s+([\w`]+)/i.exec(clean);
-  if(fm)r.tables.push(fm[1].replace(/`/g,''));
-  r.joins.forEach(j=>{if(!r.tables.includes(j.table))r.tables.push(j.table);});
+  // For UNION queries, also parse each branch to collect all WHERE/GROUP BY/JOIN
+  if(r.setOps.length>0){
+    // Split on UNION ALL / UNION / INTERSECT / EXCEPT at top level only
+    const branches=[];
+    let cur='',d=0;
+    const lines=sqlForClauses.split('\n');
+    for(const line of lines){
+      for(const ch of line){if(ch==='(')d++;else if(ch===')')d--;}
+      if(d===0&&/^\s*(UNION\s+ALL|UNION|INTERSECT|EXCEPT)\b/i.test(line)){
+        if(cur.trim())branches.push(cur.trim());
+        cur='';
+      }else{cur+='\n'+line;}
+    }
+    if(cur.trim())branches.push(cur.trim());
+
+    // Aggregate unique clauses across branches
+    const allWhere=[],allGroup=[],allJoins=[];
+    branches.forEach(b=>{
+      const bc=pClauses(b);
+      if(bc['WHERE']&&!allWhere.includes(bc['WHERE']))allWhere.push(bc['WHERE']);
+      if(bc['GROUP BY']&&!allGroup.includes(bc['GROUP BY']))allGroup.push(bc['GROUP BY']);
+      pJoins(b).forEach(j=>{if(!allJoins.find(x=>x.table===j.table))allJoins.push(j);});
+    });
+    // Merge: main clause wins, fallback to union branches
+    if(!r.clauses['WHERE']&&allWhere.length)r.clauses['WHERE']=allWhere.join('\n-- OR --\n');
+    if(!r.clauses['GROUP BY']&&allGroup.length)r.clauses['GROUP BY']=allGroup.join(', ');
+    if(!r.joins.length&&allJoins.length)r.joins=allJoins;
+    // Also update table list from branches
+    branches.forEach(b=>{
+      const flat=stripSubqueries(b).replace(/\s+/g,' ');
+      const rx=/\bFROM\s+([\w`]+)/gi;let m;
+      while((m=rx.exec(flat))!==null){const t=m[1];if(!r.tables.includes(t))r.tables.push(t);}
+      pJoins(b).forEach(j=>{if(j.table&&!r.tables.includes(j.table))r.tables.push(j.table);});
+    });
+    r.tables=[...new Set(r.tables)];
+  }
+
+  // Tables — extract from final SELECT only (not CTE bodies)
+  const flatFinal=stripSubqueries(sqlForClauses).replace(/\s+/g,' ');
+  const allFromRx=/\bFROM\s+([\w`]+)/gi;
+  let fmm;
+  while((fmm=allFromRx.exec(flatFinal))!==null){
+    const t=fmm[1].replace(/`/g,'');
+    if(!r.tables.includes(t))r.tables.push(t);
+  }
+  r.joins.forEach(j=>{if(j.table&&!r.tables.includes(j.table))r.tables.push(j.table);});
   [/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w`]+)/i,
    /\bINSERT\s+INTO\s+([\w`]+)/i,
    /\bUPDATE\s+([\w`]+)/i,
@@ -1009,13 +1135,13 @@ function buildGraph(p,sql){
   const ccfg=[
     {k:'JOIN',  check:p.joins.length>0,         label:`🔗 JOIN ×${p.joins.length}`,type:'join',
       detail:{'Count':p.joins.length,'Joins':p.joins.map(j=>`${j.type} ${j.table}\nON ${j.cond}`).join('\n\n')}},
-    {k:'WHERE', check:!!p.clauses['WHERE'],      label:'🔍 WHERE',   type:'where', detail:{'Condition':p.clauses['WHERE']||''}},
-    {k:'GROUP', check:!!p.clauses['GROUP BY'],   label:'📊 GROUP BY',type:'group', detail:{'Group By':p.clauses['GROUP BY']||''}},
+    {k:'WHERE', check:!!p.clauses['WHERE'],      label:'🔍 WHERE',   type:'where', detail:{'Condition':p.clausesRaw?.['WHERE']||p.clauses['WHERE']||''}},
+    {k:'GROUP', check:!!p.clauses['GROUP BY'],   label:'📊 GROUP BY',type:'group', detail:{'Group By':p.clausesRaw?.['GROUP BY']||p.clauses['GROUP BY']||''}},
     {k:'WINDOW',check:p.windowFunctions.length>0,label:`🪟 WINDOW ×${p.windowFunctions.length}`,type:'window',
       detail:{'Functions':p.windowFunctions.join(', '),'PARTITION BY':p.hasPartitionBy?'yes':'no'}},
     {k:'HAVING',check:!!p.clauses['HAVING'],     label:'⚗️ HAVING',  type:'having',detail:{'Condition':p.clauses['HAVING']||''}},
     {k:'UNION', check:p.setOps.length>0,         label:`🔀 ${p.setOps[0]||'UNION'}`,type:'union',detail:{'Operations':p.setOps.join(', ')}},
-    {k:'ORDER', check:!!p.clauses['ORDER BY'],   label:'↕️ ORDER BY',type:'order', detail:{'Order':p.clauses['ORDER BY']||''}},
+    {k:'ORDER', check:!!p.clauses['ORDER BY'],   label:'↕️ ORDER BY',type:'order', detail:{'Order':p.clausesRaw?.['ORDER BY']||p.clauses['ORDER BY']||''}},
     {k:'LIMIT', check:!!p.clauses['LIMIT'],      label:`⛔ LIMIT ${p.clauses['LIMIT']||''}`,type:'limit',detail:{'Value':p.clauses['LIMIT']||''}},
   ];
   clauseIds._list=[];
@@ -1488,18 +1614,16 @@ function showPanel(node){
 
   if(Object.keys(node.detail).length){
     h+=`<div class="psec"><div class="psect">Properties</div>`;
-    // Keys that contain SQL and should be syntax-highlighted
-    const sqlKeys=new Set(['Joins','Condition','Group By','Order','WHERE','HAVING','Functions','SQL']);
     Object.entries(node.detail).forEach(([k,v])=>{
       if(!v&&v!==0)return;
       const str=String(v);
-      const isSql=sqlKeys.has(k)||str.includes('\n')||(str.length>40&&/\b(SELECT|FROM|WHERE|JOIN|ON|GROUP|ORDER|COUNT|SUM|AVG|CASE|AND|OR)\b/i.test(str));
+      const isEmpty=str===''||str==='0'||/^(none|no|—|-|null)$/i.test(str.trim());
       const safeStr=str.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
       const copyBtn=`<button class="cpybtn pcopy" data-sql="${safeStr}" style="padding:2px 7px;font-size:10px;flex-shrink:0">
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
         copy
       </button>`;
-      if(isSql){
+      if(!isEmpty){
         h+=`<div class="prow" style="flex-direction:column;gap:4px">
           <div style="display:flex;align-items:center;justify-content:space-between">
             <div class="pkey" style="padding-top:0">${k}</div>${copyBtn}
@@ -1507,7 +1631,7 @@ function showPanel(node){
           <div class="pcode">${hlSQL(str)}</div>
         </div>`;
       }else{
-        h+=`<div class="prow"><div class="pkey">${k}</div><div class="pval">${str.replace(/</g,'&lt;')}</div></div>`;
+        h+=`<div class="prow"><div class="pkey">${k}</div><div class="pval" style="color:var(--tx3)">${str.replace(/</g,'&lt;')}</div></div>`;
       }
     });
     h+=`</div>`;
