@@ -6,10 +6,6 @@
 <title>SQL Visualizer</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* ══ Cyberpunk — restrained ══
-   Dark slate base, single cyan accent,
-   no rainbow gradients, no heavy glows
-═══════════════════════════════════════ */
 :root{
   --bg:#0a0b0f;
   --s1:#0f1117;
@@ -17,7 +13,7 @@
   --s3:#1a1d28;
   --b1:#1e2232;
   --b2:#262d42;
-  --cy:#00c8e0;        /* muted cyan — not full neon */
+  --cy:#00c8e0;
   --cy-dim:rgba(0,200,224,.12);
   --cy-border:rgba(0,200,224,.25);
   --tx:#cdd6f0;
@@ -36,7 +32,6 @@ body{
   font-size:14px;line-height:1.5;
   min-height:100vh;overflow-x:hidden;-webkit-text-size-adjust:100%;
 }
-/* Grid — very subtle */
 body::before{
   content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
   background-image:
@@ -45,7 +40,6 @@ body::before{
   background-size:48px 48px;
   opacity:.35;
 }
-/* Background radial glows */
 body::after{
   content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
   background:
@@ -56,7 +50,6 @@ body::after{
 .wrap{position:relative;z-index:1;max-width:1400px;margin:0 auto;
   padding:24px 24px calc(84px + var(--safe-b));}
 
-/* ── HEADER ── */
 header{
   display:flex;align-items:center;gap:12px;
   padding-bottom:20px;margin-bottom:24px;
@@ -73,7 +66,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 .sub{font-size:11px;color:var(--tx2);font-family:'JetBrains Mono',monospace;
   letter-spacing:.3px;display:none;margin-top:1px;}
 
-/* ── SAMPLES ── */
 .samples-wrap{margin-bottom:14px;}
 .samples-toggle{
   display:none;width:100%;background:var(--s1);border:1px solid var(--b1);
@@ -94,7 +86,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 .sbtn.hot{border-color:rgba(212,96,138,.3);color:#c77;background:rgba(212,96,138,.06);}
 .sbtn.hot:hover{border-color:rgba(212,96,138,.55);color:#e8889a;}
 
-/* ── EDITOR ── */
 .editor{
   background:var(--s1);border:1px solid var(--b1);
   border-radius:var(--r);overflow:hidden;margin-bottom:20px;
@@ -123,10 +114,7 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 .runbtn:active{transform:scale(.97);}
 .runbtn svg{opacity:.8;}
 
-/* ══ SYNTAX HIGHLIGHT — single source of truth ══ */
-/* 1. Reset font-style on all hl containers first */
 #hl-layer,#hl-layer span,.pcode span{font-style:normal;}
-/* 2. Colors — .pcode scoped for higher specificity than .pcode{color} */
 .pcode span.kw{color:#b57af0;font-weight:600;}
 .pcode span.fn{color:#5ec9e0;}
 .pcode span.st{color:#7ec98b;}
@@ -135,7 +123,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 .pcode span.cm{color:#3d4f6e;font-style:italic;}
 .pcode span.pt{color:#2e3a50;}
 .pcode span.id{color:#cdd6f0;}
-/* hl-layer scoped */
 #hl-layer span.kw{color:#b57af0;font-weight:600;}
 #hl-layer span.fn{color:#5ec9e0;}
 #hl-layer span.st{color:#7ec98b;}
@@ -145,7 +132,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 #hl-layer span.pt{color:#2e3a50;}
 #hl-layer span.id{color:#cdd6f0;}
 
-/* ── Copy button ── */
 .cpybtn{
   display:inline-flex;align-items:center;gap:5px;
   background:var(--s2);border:1px solid var(--b1);
@@ -156,16 +142,14 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 .cpybtn:hover{border-color:var(--cy-border);color:var(--cy);}
 .cpybtn:active{transform:scale(.97);background:var(--cy-dim);}
 .cpybtn svg{opacity:.7;flex-shrink:0;}
-/* ── Highlight-as-you-type editor ── */
+
 .egrid{display:grid;grid-template-columns:34px 1fr;}
 .lnum{
   background:var(--s2);padding:12px 8px 12px 0;text-align:right;
   font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--tx3);
   user-select:none;border-right:1px solid var(--b1);min-height:140px;line-height:1.75;
 }
-/* editor-cell: stacked overlay approach */
 .editor-cell{position:relative;min-height:140px;}
-/* hl-layer sits behind, pointer-events:none */
 #hl-layer{
   position:absolute;top:0;left:0;right:0;
   padding:12px 14px;margin:0;
@@ -174,10 +158,8 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
   pointer-events:none;tab-size:2;
   color:var(--tx2);
   border:none;background:transparent;
-  /* Must match textarea exactly — no scrollbar */
   overflow:hidden;
 }
-/* textarea sits on top, transparent text, visible caret */
 #sqlin{
   position:relative;z-index:1;display:block;
   background:transparent;border:none;outline:none;
@@ -193,7 +175,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 #sqlin::-moz-selection{background:rgba(0,200,224,.25);}
 #sqlin::placeholder{-webkit-text-fill-color:var(--tx3);color:var(--tx3);}
 
-/* ── FAB ── */
 #fab{
   display:none;position:fixed;bottom:calc(20px + var(--safe-b));right:16px;
   z-index:900;width:48px;height:48px;border-radius:50%;
@@ -204,12 +185,10 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 #fab:hover{background:var(--cy-dim);}
 #fab:active{transform:scale(.9);}
 
-/* ── ERROR ── */
 .err{display:none;background:rgba(212,96,138,.07);border:1px solid rgba(212,96,138,.22);
   border-radius:var(--rs);padding:10px 14px;font-size:13px;color:#c07;margin-bottom:16px;}
 .err.show{display:block;}
 
-/* ── OUTPUT ── */
 #out{display:none;}#out.show{display:block;}
 .qbadge{
   display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:var(--rs);
@@ -223,7 +202,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 .bCREATE{background:rgba(181,122,240,.07);border:1px solid rgba(181,122,240,.2);color:#b57af0;}
 .bOTHER{background:var(--s2);border:1px solid var(--b1);color:var(--tx2);}
 
-/* ── SECTION TITLE ── */
 .stitle{
   font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
   color:var(--tx2);margin-bottom:12px;display:flex;align-items:center;gap:10px;
@@ -231,7 +209,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 .stitle::after{content:'';flex:1;height:1px;background:var(--b1);}
 .stitle .hint{font-size:9px;font-weight:400;color:var(--tx3);letter-spacing:0;text-transform:none;}
 
-/* ── GRAPH CONTROLS ── */
 .gcontrols{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
 .gcbtn{
   background:var(--s1);border:1px solid var(--b1);color:var(--tx2);
@@ -265,8 +242,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
   font-family:'JetBrains Mono',monospace;color:var(--tx2);}
 .gld{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
 
-
-/* ── CARDS ── */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:24px;}
 .card{
   background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);
@@ -289,7 +264,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 .cbar{height:3px;background:var(--s3);border-radius:2px;overflow:hidden;margin-top:8px;}
 .cbari{height:100%;border-radius:2px;transition:width .6s ease;}
 
-/* ── PANEL ── */
 #overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:999;}
 #overlay.show{display:block;}
 #panel{
@@ -322,9 +296,8 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 }
 .psect::after{content:'';flex:1;height:1px;background:var(--b1);}
 .psect span{white-space:nowrap;}
-/* don't let ::after grow when there's a button after it */
 .psect .cpybtn{margin-left:auto;flex-shrink:0;}
-.psect .cpybtn ~ *{display:none;} /* hide ::after pseudo if button present */
+.psect .cpybtn ~ *{display:none;}
 .pcode{
   background:var(--s2);border:1px solid var(--b1);border-radius:var(--rs);
   padding:12px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.75;
@@ -341,9 +314,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
   font-size:11px;color:var(--cy);font-family:'JetBrains Mono',monospace;line-height:1.6;
 }
 
-/* scrollbar — browser default */
-
-/* ── MOBILE ── */
 @media(max-width:640px){
   .wrap{padding:16px 16px calc(84px + var(--safe-b));}
   h1{font-size:17px;}
@@ -387,7 +357,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
   </div>
 </header>
 
-<!-- Samples: collapsible on mobile -->
 <div class="samples-wrap">
   <button class="samples-toggle" id="samples-toggle" onclick="toggleSamples()">
     <span>📋 Contoh Query</span>
@@ -466,15 +435,12 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 
 </div>
 
-<!-- Floating Action Button (mobile) -->
 <button id="fab" onclick="visualize()" title="Run Visualize">
   <svg width="18" height="18" viewBox="0 0 12 12" fill="currentColor"><polygon points="2,1 10,6 2,11"/></svg>
 </button>
 
-<!-- Overlay for bottom sheet -->
 <div id="overlay" onclick="closePanel()"></div>
 
-<!-- Node Detail Panel -->
 <div id="panel">
   <div class="phandle"></div>
   <div class="phead">
@@ -491,9 +457,6 @@ h1{font-size:18px;font-weight:600;letter-spacing:-.3px;
 </div>
 
 <script>
-// ══════════════════════════════════════
-// SAMPLES
-// ══════════════════════════════════════
 const S={
 select:`SELECT u.id, u.name, u.email, o.total
 FROM users u
@@ -745,32 +708,24 @@ FROM product_performance WHERE rank_in_cat <= 3
 ORDER BY report_type, dimension;`
 };
 
-// ── LIVE HIGHLIGHT EDITOR ──
 function updateEditor(){
   const ta  = document.getElementById('sqlin');
   const hl  = document.getElementById('hl-layer');
   const cell= document.getElementById('editor-cell');
   const sql = ta.value;
-
-  // Auto-grow: reset then measure
   ta.style.height = 'auto';
   const newH = Math.max(140, ta.scrollHeight);
   ta.style.height = newH + 'px';
   hl.style.minHeight = newH + 'px';
   cell.style.minHeight = newH + 'px';
-
-  // Line numbers
   const lines = sql.split('\n').length;
   const lnum = document.getElementById('lnum');
   lnum.textContent = Array.from({length:lines},(_,i)=>i+1).join('\n');
   lnum.style.minHeight = newH + 'px';
-
-  // Highlight — append trailing space to preserve last empty line height
   hl.innerHTML = hlSQL(sql) + ' ';
 }
 
 function onSQLInput(){ updateEditor(); }
-function ulnum(){ updateEditor(); }
 
 function ls(k){
   document.getElementById('sqlin').value=S[k];
@@ -778,9 +733,6 @@ function ls(k){
   visualize();
 }
 
-// ══════════════════════════════════════
-// HIGHLIGHTER
-// ══════════════════════════════════════
 const KW=new Set('SELECT FROM WHERE AND OR NOT IN BETWEEN LIKE IS NULL JOIN INNER LEFT RIGHT FULL OUTER CROSS ON AS DISTINCT ORDER BY GROUP HAVING LIMIT OFFSET INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE DROP ALTER ADD COLUMN INDEX PRIMARY KEY FOREIGN REFERENCES DEFAULT AUTO_INCREMENT UNIQUE CONSTRAINT IF EXISTS CASCADE RESTRICT VIEW PROCEDURE FUNCTION TRIGGER RETURNS RETURN BEGIN END DECLARE ENUM INT VARCHAR TEXT DECIMAL FLOAT DOUBLE DATE DATETIME TIMESTAMP BOOLEAN TINYINT BIGINT CHAR ASC DESC UNION ALL EXCEPT INTERSECT CASE WHEN THEN ELSE WITH OVER PARTITION ROWS RANGE UNBOUNDED PRECEDING FOLLOWING CURRENT ROW INTERVAL RECURSIVE NULLIF COALESCE DISTINCT CURDATE DATEDIFF'.split(' '));
 const FN=new Set('COUNT SUM AVG MAX MIN NOW DATE_SUB DATE_ADD COALESCE NULLIF IFNULL IF CONCAT SUBSTRING TRIM UPPER LOWER LENGTH ROUND FLOOR CEIL ABS MOD YEAR MONTH DAY HOUR MINUTE SECOND CURRENT_TIMESTAMP DATE_FORMAT STR_TO_DATE CAST CONVERT GROUP_CONCAT JSON_EXTRACT REPLACE LPAD RPAD RANK DENSE_RANK ROW_NUMBER NTILE LEAD LAG FIRST_VALUE LAST_VALUE NTH_VALUE CUME_DIST PERCENT_RANK STDDEV VARIANCE DATEDIFF CURDATE DATE NULLIF IFNULL'.split(' '));
 
@@ -801,9 +753,6 @@ function hlSQL(sql){
   return o;
 }
 
-// ══════════════════════════════════════
-// PARSER
-// ══════════════════════════════════════
 function exBody(sql,start){
   let d=1,p=start,b='';
   while(p<sql.length&&d>0){
@@ -813,22 +762,18 @@ function exBody(sql,start){
   return{body:b.trim(),end:p};
 }
 
-// Strip only subquery parens (SELECT inside parens), keep function parens intact
 function stripSubqueries(sql){
   let out='',i=0;
   while(i<sql.length){
     if(sql[i]==='('){
-      // Check if this opens a subquery
       const rest=sql.slice(i+1).trimStart();
       if(/^SELECT\b/i.test(rest)){
-        // Skip entire paren group
         let depth=1,j=i+1;
         while(j<sql.length&&depth>0){
           if(sql[j]==='(')depth++;
           else if(sql[j]===')'){depth--;if(depth===0){j++;break;}}
           j++;
         }
-        // Leave a placeholder so surrounding syntax stays valid
         out+='(__subq__)';
         i=j;continue;
       }
@@ -864,31 +809,22 @@ function pClauses(sql){
     {k:'VALUES',  r:/\bVALUES\s+(\([\s\S]+?\))/i},
   ];
   pts.forEach(p=>{const m=p.r.exec(flat);if(m)c[p.k]=(m[1]||'').trim();});
-  // For WHERE and GROUP BY, also extract from original SQL to preserve subquery context
-  // Replace __subq__ placeholder with (...subquery...) for readability
-  Object.keys(c).forEach(k=>{
-    c[k]=c[k].replace(/\(__subq__\)/g,'(...)');
-  });
+  Object.keys(c).forEach(k=>{c[k]=c[k].replace(/\(__subq__\)/g,'(...)');});
   return c;
 }
 
-// Extract clause values from original SQL with full subquery content preserved
 function pClausesRaw(sql){
   const c={};
-  // Extract clause values at depth=0 (top-level only, not inside subqueries)
   function extractClause(kw, stopKws){
     const kwRx=new RegExp('\\b'+kw.replace(/ /,'\\s+')+'\\b','ig');
     let m;
     while((m=kwRx.exec(sql))!==null){
-      // Check depth at this position
       let d=0;for(let i=0;i<m.index;i++){if(sql[i]==='(')d++;else if(sql[i]===')')d--;}
       if(d>0)continue;
       const valStart=m.index+m[0].length;
       const rest=sql.slice(valStart);
-      // Find stop at depth=0
       let stopIdx=rest.length;
       for(const sk of stopKws){
-        const skRx=new RegExp('\\b'+sk.replace(/ /,'\\s+')+'\\b','i');
         const skRxG=new RegExp('\\b'+sk.replace(/ /,'\\s+')+'\\b','ig');
         let sm2;
         while((sm2=skRxG.exec(rest))!==null){
@@ -921,7 +857,6 @@ function pSQL(sql){
   const fw=clean.replace(/^--[^\n]*\n/gm,'').trim().toUpperCase().split(/\s+/)[0];
   if(['SELECT','INSERT','UPDATE','DELETE','CREATE','DROP','ALTER','TRUNCATE'].includes(fw))r.type=fw;
 
-  // CTEs
   if(/^\s*(--[^\n]*\n\s*)*WITH\b/i.test(sql)){
     r.isRecursive=/\bWITH\s+RECURSIVE\b/i.test(sql);
     const SKIP=new Set('WITH RECURSIVE SELECT FROM WHERE AND OR NOT IN ON AS CASE WHEN THEN ELSE END JOIN INNER LEFT RIGHT HAVING GROUP ORDER LIMIT'.split(' '));
@@ -934,9 +869,7 @@ function pSQL(sql){
     if(/\bSELECT\b/i.test(sql))r.type='SELECT';
   }
 
-  // Subqueries (inline, not CTE)
   const sqRx=/\(\s*SELECT\b/gi;let sqM;
-  const cteBodiesFlat=r.cteBodies.join('|');
   while((sqM=sqRx.exec(sql))!==null){
     const{body,end}=exBody(sql,sqM.index+1);
     if(r.cteBodies.some(b=>b.includes(body.slice(0,40))))continue;
@@ -946,22 +879,17 @@ function pSQL(sql){
   }
   r.subqueryCount=r.subqueries.length;
 
-  // For CTEs, parse clauses/joins from the final SELECT only
   let sqlForClauses=sql;
   if(r.cteNames.length>0){
-    // Find the last occurrence of )\nSELECT pattern = end of CTE definitions
     const finalSelectRx=/\)\s*\n\s*(SELECT[\s\S]+)$/i;
     const fm2=finalSelectRx.exec(sql);
     if(fm2)sqlForClauses=fm2[1];
   }
   r.clauses=pClauses(sqlForClauses);
-  // For display in panel, use raw (non-stripped) clauses so subqueries show as actual SQL
   r.clausesRaw=pClausesRaw(sqlForClauses);
   r.joins=pJoins(sqlForClauses);
 
-  // For UNION queries, also parse each branch to collect all WHERE/GROUP BY/JOIN
   if(r.setOps.length>0){
-    // Split on UNION ALL / UNION / INTERSECT / EXCEPT at top level only
     const branches=[];
     let cur='',d=0;
     const lines=sqlForClauses.split('\n');
@@ -974,7 +902,6 @@ function pSQL(sql){
     }
     if(cur.trim())branches.push(cur.trim());
 
-    // Aggregate unique clauses across branches
     const allWhere=[],allGroup=[],allJoins=[];
     branches.forEach(b=>{
       const bc=pClauses(b);
@@ -982,11 +909,9 @@ function pSQL(sql){
       if(bc['GROUP BY']&&!allGroup.includes(bc['GROUP BY']))allGroup.push(bc['GROUP BY']);
       pJoins(b).forEach(j=>{if(!allJoins.find(x=>x.table===j.table))allJoins.push(j);});
     });
-    // Merge: main clause wins, fallback to union branches
     if(!r.clauses['WHERE']&&allWhere.length)r.clauses['WHERE']=allWhere.join('\n-- OR --\n');
     if(!r.clauses['GROUP BY']&&allGroup.length)r.clauses['GROUP BY']=allGroup.join(', ');
     if(!r.joins.length&&allJoins.length)r.joins=allJoins;
-    // Also update table list from branches
     branches.forEach(b=>{
       const flat=stripSubqueries(b).replace(/\s+/g,' ');
       const rx=/\bFROM\s+([\w`]+)/gi;let m;
@@ -996,7 +921,6 @@ function pSQL(sql){
     r.tables=[...new Set(r.tables)];
   }
 
-  // Tables — extract from final SELECT only (not CTE bodies)
   const flatFinal=stripSubqueries(sqlForClauses).replace(/\s+/g,' ');
   const allFromRx=/\bFROM\s+([\w`]+)/gi;
   let fmm;
@@ -1037,12 +961,6 @@ function pSQL(sql){
   return r;
 }
 
-// ══════════════════════════════════════
-// NODE GRAPH — gradient + glow + animation
-// ══════════════════════════════════════
-// ══════════════════════════════════════
-// NODE GRAPH — cyberpunk + animated edges
-// ══════════════════════════════════════
 const NC={
   main:  {f:'#020d1a',s:'#00e5ff',s2:'#0080ff',t:'#a0f0ff',g:'rgba(0,229,255,.55)'},
   cte:   {f:'#0d0520',s:'#a855f7',s2:'#7c3aed',t:'#ddb8ff',g:'rgba(168,85,247,.5)'},
@@ -1062,7 +980,7 @@ const NC={
 
 let G={nodes:[],edges:[],cam:{x:40,y:30,z:0.85},hover:null,sel:null,drag:null,dragOff:null,pan:false,panStart:null,camStart:null};
 let cv,cx2;
-let _raf=null,_tick=0; // animation ticker for edge flow
+let _raf=null,_tick=0;
 
 function mkNode(id,label,type,opts={}){
   return{id,label,type,x:opts.x||0,y:opts.y||0,w:opts.w||160,h:opts.h||46,
@@ -1182,7 +1100,6 @@ function buildGraph(p,sql){
   G.nodes=nodes; G.edges=edges;
 }
 
-// ── CANVAS ──
 function initCanvas(){
   const wrap=document.getElementById('gwrap');
   const h=graphHeight();
@@ -1217,7 +1134,6 @@ function drawNode(n,hov,sel){
   cx2.save();cx2.translate(n.x,n.y);
   cx2.shadowColor=C.g;cx2.shadowBlur=sel?14:hov?10:4;
 
-  // shape path helper
   const path=()=>{
     if(n.shape==='hex'){
       const r=Math.min(n.w,n.h)*.5,hx=n.w/2,hy=n.h/2;
@@ -1232,25 +1148,21 @@ function drawNode(n,hov,sel){
     }
   };
 
-  // Fill — flat dark with very subtle top tint
   path();
   cx2.fillStyle=C.f;cx2.fill();
   cx2.shadowBlur=0;
 
-  // Border — single color
   path();
   const ba=hov||sel?.75:.38;
   cx2.strokeStyle=C.s.replace(/[\d.]+\)$/,`${ba})`);
   cx2.lineWidth=sw;cx2.stroke();
 
-  // Top accent bar (rr only) — flat color, no gradient
   if(n.shape==='rr'){
     RR(0,0,n.w,2,2);
     cx2.fillStyle=C.s.replace(/[\d.]+\)$/,'0.55)');
     cx2.fill();
   }
 
-  // Expanded body
   if(n.shape==='rr'&&n.expanded&&n.body){
     cx2.fillStyle='rgba(0,0,0,.2)';RR(5,n.h+3,n.w-10,n.expandH-n.h-10,6);cx2.fill();
     cx2.strokeStyle='rgba(255,255,255,.04)';cx2.lineWidth=1;RR(5,n.h+3,n.w-10,n.expandH-n.h-10,6);cx2.stroke();
@@ -1264,7 +1176,6 @@ function drawNode(n,hov,sel){
     });
   }
 
-  // Label
   cx2.shadowBlur=0;
   if(hov||sel){cx2.shadowColor=C.g;cx2.shadowBlur=5;}
   cx2.fillStyle=C.t;
@@ -1274,7 +1185,6 @@ function drawNode(n,hov,sel){
   cx2.fillText(n.label.length>maxC?n.label.slice(0,maxC-1)+'…':n.label,n.w/2,n.h/2);
   cx2.shadowBlur=0;
 
-  // [+] button
   if(n.expandable&&n.shape==='rr'){
     const bx=n.w-20,by=5,bw=14,bh=14;
     cx2.fillStyle=n.expanded?C.s.replace(/[\d.]+\)$/,'0.25)'):'rgba(255,255,255,.06)';
@@ -1285,7 +1195,6 @@ function drawNode(n,hov,sel){
     cx2.fillText(n.expanded?'−':'+',bx+bw/2,by+bh/2+.5);
   }
 
-  // Selection ring
   if(sel){
     cx2.setLineDash([5,4]);
     cx2.strokeStyle=C.s.replace(/[\d.]+\)$/,'0.7)');
@@ -1304,7 +1213,6 @@ function anchor(n,tx,ty){
   else{return dx>0?{x:n.x+n.w,y:cy3}:{x:n.x,y:cy3};}
 }
 
-// Cubic bezier point
 function bezPt(p0,p1,p2,p3,t){
   const m=1-t;return m*m*m*p0+3*m*m*t*p1+3*m*t*t*p2+t*t*t*p3;
 }
@@ -1318,7 +1226,6 @@ function drawEdge(e){
   const cp1x=s.x,cp1y=(s.y+d.y)/2,cp2x=d.x,cp2y=(s.y+d.y)/2;
 
   cx2.save();
-  // Gradient line
   const lg=cx2.createLinearGradient(s.x,s.y,d.x,d.y);
   lg.addColorStop(0,e.color);lg.addColorStop(1,e.colorB);
   cx2.strokeStyle=lg;cx2.lineWidth=1.5;
@@ -1326,14 +1233,12 @@ function drawEdge(e){
   cx2.beginPath();cx2.moveTo(s.x,s.y);cx2.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,d.x,d.y);
   cx2.stroke();cx2.setLineDash([]);
 
-  // ── Animated flow particles ──
   const numDots=e.dashed?1:2;
   const offset=(parseInt(e.f.replace(/\D/g,''))||0)*0.31;
   for(let k=0;k<numDots;k++){
     const t=(((_tick*0.32)+(offset)+(k/numDots))%1);
     const px=bezPt(s.x,cp1x,cp2x,d.x,t);
     const py=bezPt(s.y,cp1y,cp2y,d.y,t);
-    // Glow halo
     cx2.shadowColor=e.color;cx2.shadowBlur=6;
     cx2.beginPath();cx2.arc(px,py,2.5,0,Math.PI*2);
     cx2.fillStyle=e.color;cx2.fill();
@@ -1343,7 +1248,6 @@ function drawEdge(e){
   }
   cx2.shadowBlur=0;
 
-  // Arrowhead
   const sign=d.y>=s.y?1:-1;
   cx2.fillStyle=e.color;cx2.shadowColor=e.color;cx2.shadowBlur=4;
   cx2.beginPath();cx2.moveTo(d.x,d.y);cx2.lineTo(d.x-6,d.y-9*sign);cx2.lineTo(d.x+6,d.y-9*sign);cx2.closePath();cx2.fill();
@@ -1359,16 +1263,12 @@ function drawEdge(e){
 
 function drawBackground(){
   const W=cv.width, H=cv.height;
-
-  // 1. Base fill — deep slate, slightly blue-tinted
   cx2.fillStyle='#0d0f1a';
   cx2.fillRect(0,0,W,H);
-
-  // 2. Radial ambient glows pinned to canvas corners (not world-space)
   const glows=[
-    {x:W*.15, y:H*.2,  r:W*.55, c:'rgba(0,200,224,.045)'},   // cyan top-left
-    {x:W*.85, y:H*.8,  r:W*.5,  c:'rgba(181,122,240,.04)'},   // violet bottom-right
-    {x:W*.8,  y:H*.1,  r:W*.35, c:'rgba(126,201,139,.025)'},  // green top-right
+    {x:W*.15, y:H*.2,  r:W*.55, c:'rgba(0,200,224,.045)'},
+    {x:W*.85, y:H*.8,  r:W*.5,  c:'rgba(181,122,240,.04)'},
+    {x:W*.8,  y:H*.1,  r:W*.35, c:'rgba(126,201,139,.025)'},
   ];
   glows.forEach(g=>{
     const gr=cx2.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r);
@@ -1377,8 +1277,6 @@ function drawBackground(){
     cx2.fillStyle=gr;
     cx2.fillRect(0,0,W,H);
   });
-
-  // 3. Dot grid in world-space
   cx2.save();
   cx2.translate(G.cam.x,G.cam.y);
   cx2.scale(G.cam.z,G.cam.z);
@@ -1465,11 +1363,14 @@ function attachEvents(){
     render();
   },{passive:false});
 
-  // ── Touch ──
+  // ── Touch — ANDROID BUG FIX ──
+  // showPanel dipindah ke touchend, bukan setTimeout
+  // touchMoved flag mencegah salah deteksi tap vs drag
   let lastDist=0,lastMidX=0,lastMidY=0;
   let touchStart=null,touchCamStart=null;
-  let tapTimer=null,lastTap=0;
+  let lastTap=0;
   let pinchHintShown=false;
+  let touchNodeHit=null,touchMoved=false;
 
   cv.addEventListener('touchstart',e=>{
     e.preventDefault();
@@ -1479,40 +1380,36 @@ function attachEvents(){
       const t=e.touches[0];
       const w=toW(t.clientX-r.left,t.clientY-r.top);
       const hit=hitTest(w.x,w.y);
+      // Catat posisi awal untuk threshold moved
+      touchStart={x:t.clientX,y:t.clientY};
+      touchMoved=false;
+
       if(hit){
-        // Double-tap to toggle expand
+        // Double-tap = toggle expand
         const now=Date.now();
         if(now-lastTap<300&&hit.expandable){
-          hit.expanded=!hit.expanded;render();lastTap=0;return;
+          hit.expanded=!hit.expanded;render();lastTap=0;
+          touchNodeHit=null;return;
         }
         lastTap=now;
-        // Single tap: start drag (with 120ms threshold to distinguish tap from drag)
+        touchNodeHit=hit;
         G.drag=hit;G.dragOff={x:w.x-hit.x,y:w.y-hit.y};
-        G.sel=hit.id;
-        // Show panel after brief delay (only if no significant drag)
-        if(tapTimer)clearTimeout(tapTimer);
-        const startX=t.clientX,startY=t.clientY;
-        tapTimer=setTimeout(()=>{
-          if(G.drag===hit)showPanel(hit);
-          render();
-        },180);
+        G.sel=hit.id;render();
       }else{
+        touchNodeHit=null;
         G.drag=null;
         G.pan=true;
-        touchStart={x:t.clientX,y:t.clientY};
         touchCamStart={...G.cam};
-        G.sel=null;
-        // Don't close panel on pan start
       }
     }
 
     if(e.touches.length===2){
-      G.drag=null;G.pan=false;
+      G.drag=null;G.pan=false;touchNodeHit=null;
       const t0=e.touches[0],t1=e.touches[1];
       lastDist=Math.hypot(t0.clientX-t1.clientX,t0.clientY-t1.clientY);
-      lastMidX=(t0.clientX+t1.clientX)/2-r.left;
-      lastMidY=(t0.clientY+t1.clientY)/2-r.top;
-      // Show pinch hint once
+      const r2=cv.getBoundingClientRect();
+      lastMidX=(t0.clientX+t1.clientX)/2-r2.left;
+      lastMidY=(t0.clientY+t1.clientY)/2-r2.top;
       if(!pinchHintShown){
         const hint=document.getElementById('pinch-hint');
         if(hint){hint.classList.add('show');setTimeout(()=>hint.classList.remove('show'),1500);}
@@ -1528,14 +1425,16 @@ function attachEvents(){
     if(e.touches.length===1){
       const t=e.touches[0];
       const w=toW(t.clientX-r.left,t.clientY-r.top);
+
+      // Deteksi apakah jari sudah bergerak signifikan
+      if(touchStart){
+        const dx=t.clientX-touchStart.x,dy=t.clientY-touchStart.y;
+        if(Math.hypot(dx,dy)>8) touchMoved=true;
+      }
+
       if(G.drag){
-        // Cancel tap panel show if moved significantly
-        if(tapTimer){
-          const dx=t.clientX-(touchStart?.x||t.clientX),dy=t.clientY-(touchStart?.y||t.clientY);
-          if(Math.hypot(dx,dy)>8)clearTimeout(tapTimer);
-        }
         G.drag.x=w.x-G.dragOff.x;G.drag.y=w.y-G.dragOff.y;render();
-      }else if(G.pan&&touchStart){
+      }else if(G.pan&&touchStart&&touchCamStart){
         G.cam.x=touchCamStart.x+(t.clientX-touchStart.x);
         G.cam.y=touchCamStart.y+(t.clientY-touchStart.y);render();
       }
@@ -1544,16 +1443,15 @@ function attachEvents(){
     if(e.touches.length===2){
       const t0=e.touches[0],t1=e.touches[1];
       const dist=Math.hypot(t0.clientX-t1.clientX,t0.clientY-t1.clientY);
-      const midX=(t0.clientX+t1.clientX)/2-r.left;
-      const midY=(t0.clientY+t1.clientY)/2-r.top;
+      const r2=cv.getBoundingClientRect();
+      const midX=(t0.clientX+t1.clientX)/2-r2.left;
+      const midY=(t0.clientY+t1.clientY)/2-r2.top;
       if(lastDist>0){
         const factor=dist/lastDist;
         const nz=Math.max(0.2,Math.min(3,G.cam.z*factor));
-        // Zoom around pinch midpoint
         G.cam.x=midX-(midX-G.cam.x)*(nz/G.cam.z);
         G.cam.y=midY-(midY-G.cam.y)*(nz/G.cam.z);
         G.cam.z=nz;
-        // Pan with midpoint movement
         G.cam.x+=midX-lastMidX;G.cam.y+=midY-lastMidY;
       }
       lastDist=dist;lastMidX=midX;lastMidY=midY;
@@ -1562,10 +1460,33 @@ function attachEvents(){
   },{passive:false});
 
   cv.addEventListener('touchend',e=>{
+    e.preventDefault();
+
+    // TAP = ada node yang disentuh & jari tidak bergerak signifikan
+    if(touchNodeHit && !touchMoved){
+      const hit=touchNodeHit;
+      const r=cv.getBoundingClientRect();
+      // Cek apakah tap di tombol [+]/[-] expand
+      if(touchStart && hitExpand(hit,
+        toW(touchStart.x-r.left, touchStart.y-r.top).x,
+        toW(touchStart.x-r.left, touchStart.y-r.top).y
+      )){
+        hit.expanded=!hit.expanded;
+      }else{
+        // Tampilkan panel — ini inti fix Android
+        showPanel(hit);
+      }
+      render();
+    }else if(!touchNodeHit && !touchMoved){
+      // Tap di luar node = tutup panel
+      G.sel=null;closePanel();render();
+    }
+
     if(e.touches.length===0){
       G.pan=false;G.drag=null;G.dragOff=null;lastDist=0;
+      touchNodeHit=null;touchMoved=false;
     }
-    if(e.touches.length<2){lastDist=0;}
+    if(e.touches.length<2) lastDist=0;
   },{passive:false});
 
   // Swipe down to close bottom sheet panel on mobile
@@ -1595,8 +1516,7 @@ function gExpandAll(){G.nodes.forEach(n=>{if(n.expandable)n.expanded=true;});ren
 function gCollapseAll(){G.nodes.forEach(n=>n.expanded=false);render();}
 function gReset(){G.cam={x:40,y:30,z:0.85};render();}
 
-// ─── PANEL ───
-let _panelSQL=''; // store current node's SQL body for panel copy button
+let _panelSQL='';
 
 function showPanel(node){
   const C=NC[node.type]||NC.main;
@@ -1604,7 +1524,6 @@ function showPanel(node){
     join:'JOIN',where:'WHERE',group:'GROUP BY',having:'HAVING',order:'ORDER BY',
     limit:'LIMIT',window:'WINDOW FN',union:'SET OPERATION',result:'RESULT',subq:'SUBQUERY'};
   _panelSQL = node.body || '';
-  // hide copy SQL button if no body
   const pcb = document.getElementById('panel-cpybtn');
   if(pcb) pcb.style.display = _panelSQL ? 'inline-flex' : 'none';
   document.getElementById('ptitle').textContent=node.label;
@@ -1657,7 +1576,6 @@ function showPanel(node){
   }
   document.getElementById('pbody').innerHTML=h;
 
-  // Wire up copy buttons via delegation (avoids inline onclick + JSON escaping)
   document.getElementById('pbody').querySelectorAll('.pcopy').forEach(btn=>{
     btn.addEventListener('click',()=>{
       const text=btn.getAttribute('data-sql');
@@ -1672,7 +1590,6 @@ function closePanel(){
   document.getElementById('overlay').classList.remove('show');
 }
 
-// ─── LEGEND ───
 function renderLegend(){
   const items=[
     {c:'#00e5ff',l:'Command'},{c:'#9d69f0',l:'CTE'},{c:'#f43f5e',l:'Recursive CTE'},
@@ -1687,7 +1604,6 @@ function renderLegend(){
     </div>`).join('');
 }
 
-// ─── CARDS ───
 function renderCards(p,sql){
   const words=sql.split(/\s+/).filter(Boolean).length;
   const lines=sql.split('\n').length;
@@ -1716,7 +1632,6 @@ function renderCards(p,sql){
   });
 }
 
-// ─── MAIN ───
 function visualize(){
   const sql=document.getElementById('sqlin').value.trim();
   const errEl=document.getElementById('err'),outEl=document.getElementById('out');
